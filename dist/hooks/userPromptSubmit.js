@@ -4,10 +4,10 @@ import {
 } from "../chunks/chunk-FQSXOP32.js";
 import {
   platform
-} from "../chunks/chunk-3R2AHV3N.js";
+} from "../chunks/chunk-7QZYEIWN.js";
 import {
   runUserPromptSubmit
-} from "../chunks/chunk-X6LFNWKT.js";
+} from "../chunks/chunk-SEAAVV7M.js";
 
 // _target/dist/hooks/userPromptSubmit.js
 await runUserPromptSubmit(getVersion(), platform, "claude-code");
