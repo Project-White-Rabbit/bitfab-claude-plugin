@@ -5,10 +5,10 @@ import {
 } from "../chunks/chunk-FQSXOP32.js";
 import {
   platform
-} from "../chunks/chunk-3BVZNDOI.js";
+} from "../chunks/chunk-CM7SFUZR.js";
 import {
   runStatus
-} from "../chunks/chunk-XMOUU7YS.js";
+} from "../chunks/chunk-M63AITYJ.js";
 
 // _target/dist/commands/status.js
 runStatus(getVersion(), platform, PLUGIN_ROOT, import.meta.url).catch((err) => {
