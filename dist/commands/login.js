@@ -4,10 +4,10 @@ import {
 } from "../chunks/chunk-FQSXOP32.js";
 import {
   platform
-} from "../chunks/chunk-ZDILYCSF.js";
+} from "../chunks/chunk-LYAX4VQT.js";
 import {
   runLogin
-} from "../chunks/chunk-4TUQTOGB.js";
+} from "../chunks/chunk-YLH6J2QJ.js";
 
 // _target/dist/commands/login.js
 runLogin(platform, getVersion()).catch((err) => {
