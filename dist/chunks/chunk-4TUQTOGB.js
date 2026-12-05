@@ -30961,8 +30961,8 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+_work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.82.21",
-  python: "0.82.22",
+  typescript: "0.83.0",
+  python: "0.83.0",
   ruby: "0.78.11",
   go: "0.78.11"
 };
@@ -46273,6 +46273,19 @@ var FRAMEWORKS = [
     autoCapture: { modelCall: "withSpan", child: "withSpan" },
     signals: {
       ts: "`@earendil-works/pi-agent-core`, `@mariozechner/pi-agent-core`, `@earendil-works/pi-coding-agent` (`createAgentSession`); instrument with `getPiIntegration(key).instrument(agent)`"
+    }
+  },
+  {
+    id: "livekit-agents",
+    label: "LiveKit Agents",
+    docsPath: "/frameworks/livekit-agents",
+    handlerKind: "callbackHandler",
+    handlerNoun: "integration",
+    handler: { ts: "getLiveKitIntegration", py: "get_livekit_integration" },
+    autoCapture: { modelCall: "withSpan", child: "withSpan" },
+    signals: {
+      ts: "`@livekit/agents` (`voice.AgentSession`, `voice.Agent`); instrument the session with `getLiveKitIntegration(key).instrument(session)` and register `runTurn({ buildSession, buildAgent })` for replay",
+      py: "`livekit-agents` (`from livekit.agents import AgentSession, Agent`); instrument the session with `get_livekit_integration(key).instrument(session)` and register `run_turn(build_session=..., build_agent=...)` for replay"
     }
   }
 ];
