@@ -4,13 +4,13 @@ import {
 } from "../chunks/chunk-FQSXOP32.js";
 import {
   platform
-} from "../chunks/chunk-TULI4HGS.js";
+} from "../chunks/chunk-PLV7JFG3.js";
 import {
   detectLegacyInstall,
   legacyMigrationMessage,
   parseUpdateMode,
   runUpdate
-} from "../chunks/chunk-2UZMKOG4.js";
+} from "../chunks/chunk-ZLUCFFXO.js";
 
 // _target/dist/commands/update.js
 async function main() {
