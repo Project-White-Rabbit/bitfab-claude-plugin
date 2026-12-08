@@ -1,10 +1,10 @@
 import { createRequire as __bitfabCreateRequire } from 'node:module'; const require = __bitfabCreateRequire(import.meta.url);
 import {
   platform
-} from "../chunks/chunk-NTDC5Y27.js";
+} from "../chunks/chunk-XAKYBRAS.js";
 import {
   runSwitchOrg
-} from "../chunks/chunk-EKBGO2PV.js";
+} from "../chunks/chunk-MH5SV7VX.js";
 
 // _target/dist/commands/switchOrg.js
 runSwitchOrg(platform).catch((err) => {
