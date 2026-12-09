@@ -30961,10 +30961,10 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+_work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.83.9",
-  python: "0.83.9",
-  ruby: "0.78.14",
-  go: "0.78.14"
+  typescript: "0.84.0",
+  python: "0.84.0",
+  ruby: "0.79.0",
+  go: "0.79.0"
 };
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+_work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/installedSdk.js
@@ -42338,6 +42338,7 @@ var spanFieldSchema = external_exports.enum([
 var GET_TRACE_ASSERTIONS_MAX_IDS = 100;
 var MAX_ASSERTIONS_PER_REQUEST = 50;
 var MAX_ASSIGNEE_EMAIL_LENGTH = 320;
+var MAX_PROPERTY_VALUES_PER_REQUEST = 50;
 var GET_GRADER_VERDICTS_MAX_IDS = 100;
 var DEFAULT_GRADER_VERDICT_LIMIT = 50;
 var MAX_GRADER_VERDICT_LIMIT = 200;
@@ -42748,6 +42749,46 @@ var archiveTraceAssertions = {
   inputSchema: {
     traceId: external_exports.uuid().describe("The trace the assertions are attached to. This is the ORIGINAL trace they were written on, not a replay that inherited them."),
     assertionIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(MAX_ASSERTIONS_PER_REQUEST)).describe(`Ids of the assertions to archive (1-${MAX_ASSERTIONS_PER_REQUEST}), from get_trace_assertions`)
+  }
+};
+var saveProperty = {
+  name: "save_property",
+  title: "Save Property",
+  description: "Create or edit one property a traced function's traces can record. A property is a metric, whose value is a number, or a classification, whose value is one of a fixed list of options. Each trace function has its own properties, named once each: the same name on another trace function is a separate property. Omit `id` to create: pass the `traceFunctionKey` from list_trace_functions, `name`, `kind`, and for a classification its `options`; a name the trace function already has is refused with that property's id. Pass an existing `id` to edit: `name` renames it and every trace keeps its value, and `options` replaces a classification's whole list, refusing to drop an option a trace still holds. A property's kind never changes. Every property is external: its values come from outside Bitfab, saved on each trace with save_trace_property_values. Call list_properties first to see what the trace function has and each property's id.",
+  inputSchema: {
+    id: external_exports.uuid().optional().describe("An existing property's id, from list_properties, to edit it. Omit to create one."),
+    traceFunctionKey: external_exports.string().min(1).optional().describe("Create only: the trace function the property belongs to, from list_trace_functions."),
+    name: external_exports.string().min(1).max(100).optional().describe("The property's name on its trace function, such as resolution_time_seconds or intent. Required to create; on an edit, a new name renames it."),
+    kind: external_exports.enum(["metric", "classification"]).optional().describe("metric for a number, classification for one of a fixed list of options. Required to create; it cannot change."),
+    options: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100)).optional().describe("Classification only: the values it may take. Required to create one; on an edit, the full new list.")
+  }
+};
+var deleteProperty = {
+  name: "delete_property",
+  title: "Delete Property",
+  description: "Delete one property from its trace function, along with every trace's value for it. This cannot be undone. Find its id with list_properties.",
+  inputSchema: {
+    id: external_exports.uuid().describe("The id of the property to delete.")
+  }
+};
+var listProperties = {
+  name: "list_properties",
+  title: "List Properties",
+  description: "List the properties defined on one trace function: each one's name, kind (metric or classification), a classification's options, and its id. Read this before save_trace_property_values to know which names a trace of that function takes and what values they accept, and to find a property's id for save_property or delete_property.",
+  inputSchema: {
+    traceFunctionKey: external_exports.string().min(1).describe("The trace function to list, from list_trace_functions.")
+  }
+};
+var saveTracePropertyValues = {
+  name: "save_trace_property_values",
+  title: "Save Trace Property Values",
+  description: `Record property values on one trace: what was measured or decided about that one run, kept beside its assertions and shown to every judge that reads the trace. Each value names a property its trace function already has (define one with save_property, list them with list_properties): a number for a metric, one of the options for a classification, or null to remove that value from the trace. A value belongs to the trace it is saved on, so a replay never inherits its original's: save it on the replay trace to record that run. get_traces prints a trace's values. All-or-nothing: one unknown name or invalid value fails the call naming it and saves nothing. Up to ${MAX_PROPERTY_VALUES_PER_REQUEST} per call.`,
+  inputSchema: {
+    traceId: external_exports.uuid().describe("The trace to record the values on."),
+    values: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.object({
+      name: external_exports.string().min(1).max(100).describe("The name of a property defined on this trace's function."),
+      value: external_exports.union([external_exports.number(), external_exports.string(), external_exports.null()]).describe("A number for a metric, one of the options for a classification, or null to remove the value from this trace.")
+    })).min(1).max(MAX_PROPERTY_VALUES_PER_REQUEST)).describe(`Values to record (1-${MAX_PROPERTY_VALUES_PER_REQUEST})`)
   }
 };
 var saveGrader = {
@@ -43200,6 +43241,10 @@ var ALL_TOOL_CONTRACTS = [
   getTraceAssertions,
   listTraceAssertions,
   archiveTraceAssertions,
+  saveProperty,
+  deleteProperty,
+  listProperties,
+  saveTracePropertyValues,
   listOrganizationMembers,
   saveGrader,
   listGraders,
