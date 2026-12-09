@@ -4,10 +4,10 @@ import {
 } from "../chunks/chunk-FQSXOP32.js";
 import {
   platform
-} from "../chunks/chunk-XAKYBRAS.js";
+} from "../chunks/chunk-VYCUOSWY.js";
 import {
   runWatchRunningExperiments
-} from "../chunks/chunk-MH5SV7VX.js";
+} from "../chunks/chunk-EYFTOJ5J.js";
 
 // _target/dist/commands/watchRunningExperiments.js
 runWatchRunningExperiments(platform, getVersion()).catch((err) => {
