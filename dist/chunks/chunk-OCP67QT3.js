@@ -42452,14 +42452,14 @@ var listTraceFunctions = {
 var searchTraces = {
   name: "search_traces",
   title: "Search Traces",
-  description: "Search and filter traces for a traced function. Returns matching traces with IDs, status, timestamps, total duration (ms), total token usage (in/out/cached/total), model, and output preview (all when available). Replay traces (from experiments) carry the same totals. Use get_traces for per-span duration, tokens, time-to-first-token, and model. Supports keyword search, date range, status filter, and regex matching. Use drillDown to refine previous results.",
+  description: "Search and filter traces for a traced function. Returns matching traces with IDs, status, timestamps, total duration (ms), total token usage (in/out/cached/total), model, and output preview (all when available). Replay traces (from experiments) carry the same totals. Use get_traces for per-span duration, tokens, time-to-first-token, and model. Supports keyword search over inputs and outputs, date range, status filter, and a regex on trace ID, name, function key and session ID. Use drillDown to refine previous results.",
   inputSchema: {
     traceFunctionKey: external_exports.string().describe("The trace function key to search"),
-    searchQuery: external_exports.string().optional().describe("Full-text keyword search"),
+    searchQuery: external_exports.string().optional().describe("Full-text keyword search over trace inputs and outputs"),
     status: external_exports.enum(["pending", "completed", "failed"]).optional().describe("Filter by trace status"),
     createdAfter: dateOnlyStringSchema.optional().describe("Only traces after this date (YYYY-MM-DD)"),
     createdBefore: dateOnlyStringSchema.optional().describe("Only traces before this date (YYYY-MM-DD)"),
-    traceFilterRegex: external_exports.string().optional().describe("Regex to filter trace output"),
+    traceFilterRegex: external_exports.string().optional().describe("Case-insensitive regex matched against the trace ID, name, function key and session ID only, never inputs or outputs. To find traces by what their inputs or outputs contain, use searchQuery."),
     limit: external_exports.preprocess(parseJsonString, external_exports.number().int().min(1).max(50)).optional().describe("Max traces to return (default 10, max 50)"),
     drillDown: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("If true, merge with previous search filters to narrow results"),
     traceIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid())).optional().describe("Specific trace IDs to fetch"),
