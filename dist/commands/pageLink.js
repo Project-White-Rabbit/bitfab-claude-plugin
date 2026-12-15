@@ -1,7 +1,7 @@
 import { createRequire as __bitfabCreateRequire } from 'node:module'; const require = __bitfabCreateRequire(import.meta.url);
 import {
   runPageLink
-} from "../chunks/chunk-K4ECY7FY.js";
+} from "../chunks/chunk-BFPYDI64.js";
 
 // _target/dist/commands/pageLink.js
 runPageLink();
