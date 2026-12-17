@@ -30961,7 +30961,7 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.86.1",
+  typescript: "0.86.2",
   python: "0.86.1",
   ruby: "0.86.1",
   go: "0.86.0"
@@ -46355,7 +46355,7 @@ var FRAMEWORKS = [
     handler: { ts: "getLiveKitIntegration", py: "get_livekit_integration" },
     autoCapture: { modelCall: "withSpan", child: "withSpan" },
     signals: {
-      ts: "`@livekit/agents` (`voice.AgentSession`, `voice.Agent`); instrument the session with `getLiveKitIntegration(key).instrument(session)` and register `runTurn({ buildSession, buildAgent })` for replay",
+      ts: "`@livekit/agents` (`voice.AgentSession`, `voice.Agent`); instrument the session with `getLiveKitIntegration(key).instrument(session)` and pass `replays({ turn: { buildSession, buildAgent } })` to `defineReplayRegistry` for replay",
       py: "`livekit-agents` (`from livekit.agents import AgentSession, Agent`); instrument the session with `get_livekit_integration(key).instrument(session)` and register `run_turn(build_session=..., build_agent=...)` for replay"
     }
   },
@@ -46368,7 +46368,7 @@ var FRAMEWORKS = [
     handler: { ts: "getRetellIntegration", py: "get_retell_integration" },
     autoCapture: { modelCall: "observed" },
     signals: {
-      ts: '`retell-sdk` (`import Retell from "retell-sdk"`) or a Retell `call_analyzed` / `call_ended` webhook handler; record each finished call with `getRetellIntegration(key).recordCall(payload)` and register `runTurn()` for replay. A custom LLM agent (a `response_required` WebSocket handler) is traced with `withTrace` on that handler instead',
+      ts: '`retell-sdk` (`import Retell from "retell-sdk"`) or a Retell `call_analyzed` / `call_ended` webhook handler; record each finished call with `getRetellIntegration(key).recordCall(payload)` and pass `replays()` to `defineReplayRegistry`, which registers both turns and whole calls for replay. A custom LLM agent (a `response_required` WebSocket handler) is traced with `withTrace` on that handler instead',
       py: "`retell-sdk` (`from retell import Retell`) or a Retell `call_analyzed` / `call_ended` webhook handler; record each finished call with `get_retell_integration(key).record_call(payload)` and register `run_turn()` for replay. A custom LLM agent (a `response_required` WebSocket handler) is traced with `@trace` on that handler instead"
     }
   }
@@ -47549,7 +47549,7 @@ Mark each key as \u2705 traces arriving (with most recent timestamp), \u26A0\uFE
 \`\`\`
 
    Parse the \`<bitfab-sdk-status>\` block it prints, one JSON object per (workspace, language) with \`packageName\`, \`current\`, \`latest\`, \`latestSource\` ("remote" | "baked"), \`updateAvailable\`, and \`renameFrom\`. Treat \`updateAvailable: true\` as needing a fix, that flag is set both when \`latest > current\` **and** when \`renameFrom\` is non-null. A non-null \`renameFrom\` (e.g. \`"bitfab"\`) means the TypeScript workspace is on the **legacy \`bitfab\` npm package and must switch to \`@bitfab/sdk\`**; this counts as needing a fix even when the installed version already equals \`latest\` (the rename itself is the fix). If \`remoteCheckFailed\` is true for an entry, note the latest version couldn't be confirmed (offline / sandbox) rather than asserting it's current.
-3. **Replay registries**: Glob for \`scripts/replayRegistry.*\`, \`scripts/replay_registry.*\`, or another module defining \`ReplayRegistry\` / \`defineReplayRegistry\`, then grep it for each trace function key found in step {{step:inspect/gather-functions}}. Mark replay as \u2705 covers all keys, \u26A0\uFE0F exists but missing keys, or \u274C no replay registry module.
+3. **Replay registries**: Glob for \`scripts/replayRegistry.*\`, \`scripts/replay_registry.*\`, or another module defining \`ReplayRegistry\` / \`defineReplayRegistry\`, then grep it for each trace function key found in step {{step:inspect/gather-functions}}. In TypeScript, \`getRetellIntegration(key).replays()\` covers \`<key>\` and \`<key>.call\`, and \`getLiveKitIntegration(key, { callTraceFunctionKey }).replays({ turn, call })\` covers \`<key>\` for \`turn\` and the call key for \`call\`, without those keys written in the registry. Mark replay as \u2705 covers all keys, \u26A0\uFE0F exists but missing keys, or \u274C no replay registry module.
 4. **Replayability of each root**: registry coverage is only half of replay, an entry that points at a non-replayable root still won't run. Determine each key's replayability statically from source (this step does not fetch recorded trace inputs, so reason from signatures, not trace data):
    - **Keyed root-handler keys** (registered through a callback handler or a trace-processor run wrapper, {{replayableRootHandlerNames}}, with no \`@span\`/\`withSpan\`-decorated root in the app) are replayable by design: the handler (or run wrapper, {{traceProcessorRootWrappers}}) records the framework's own serializable input as the root. Never flag these \u26A0\uFE0F, and never treat the absence of a decorated root function as non-replayable (this mirrors Instrument's rule).
    - **Bare trace-processor keys** ({{traceProcessorNames}} over plain \`run()\`): the processor captures the run but its root span records an empty input, so a processor-only key without the run wrapper {{traceProcessorRootWrappers}} or an application root is NOT replayable. Flag it \u26A0\uFE0F root not replayable and recommend adding a \`withTrace\`/\`trace\` root that takes the run input in supported subtree runtimes, or routing through the run wrapper. Recommend a manual \`withSpan\`/\`@span\` root only when opt-out is technically unavailable. When an application root exists, check its signature like any decorated key (next bullet).
@@ -47781,7 +47781,7 @@ The SDK-installed \`bitfab-replay\` command lets the team regression-test any re
           kind: "branch",
           toolCalls: ["read"],
           title: "Compare coverage and act",
-          body: `**Compare coverage.** Replay is non-interactive once entered, do not ask the user whether to create or add registry modules. Determine which case applies:
+          body: `**Compare coverage.** Replay is non-interactive once entered, do not ask the user whether to create or add registry modules. In TypeScript, \`getRetellIntegration(key).replays()\` covers \`<key>\` and \`<key>.call\`, and \`getLiveKitIntegration(key, { callTraceFunctionKey }).replays({ turn, call })\` covers \`<key>\` for \`turn\` and the call key for \`call\`, without those keys written in the registry. Determine which case applies:
 - **All keys already have replay registry entries:** verify one project registry module exports or defines the SDK \`ReplayRegistry\` / \`defineReplayRegistry\` and every entry references the exact production root. The SDK-installed \`bitfab-replay\` executable owns the Replay Output Contract and all common flags; the project module must not invoke a runner or reimplement flags. Legacy expanded scripts should be migrated to a registry-only module. Once every key is registered, proceed to the replayable-root review.
 - **Some keys are missing entries, or no replay registry exists yet:** add the missing entries or create the registry module next.`,
           branches: [
