@@ -1,7 +1,7 @@
 import { createRequire as __bitfabCreateRequire } from 'node:module'; const require = __bitfabCreateRequire(import.meta.url);
 import {
   runLogout
-} from "../chunks/chunk-75K6OTHJ.js";
+} from "../chunks/chunk-WEIQAIFX.js";
 
 // _target/dist/commands/logout.js
 runLogout();

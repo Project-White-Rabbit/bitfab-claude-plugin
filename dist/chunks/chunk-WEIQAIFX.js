@@ -30961,10 +30961,10 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.87.2",
-  python: "0.87.2",
-  ruby: "0.86.2",
-  go: "0.86.1"
+  typescript: "0.87.3",
+  python: "0.87.3",
+  ruby: "0.86.3",
+  go: "0.86.2"
 };
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/installedSdk.js
@@ -42447,8 +42447,17 @@ var getDatabaseConnectionStatus = {
 var listTraceFunctions = {
   name: "list_trace_functions",
   title: "List Trace Functions",
-  description: "List all traced functions in your organization. Use this to discover which functions are instrumented with the Bitfab SDK.",
+  description: "List all traced functions in your organization. Use this to discover which functions are instrumented with the Bitfab SDK. A function whose baseline branch is not main has that branch on the line under its key.",
   inputSchema: {}
+};
+var saveTraceFunction = {
+  name: "save_trace_function",
+  title: "Save Trace Function",
+  description: "Change a trace function's baseline branch: the git branch its results are measured against, main until it is changed. A replay started without --baseline-experiment-id is compared with the last completed experiment on that branch that replayed at least half of the same traces, leaving out runs that tested uncommitted edits, or with the original traces when there is none. Changing the branch affects only experiments started afterwards. Set it when the user's team merges into another branch, such as master or dev.",
+  inputSchema: {
+    traceFunctionKey: external_exports.string().min(1).describe("The trace function to change, from list_trace_functions."),
+    baselineBranch: external_exports.string().trim().min(1).max(255).describe("The git branch name as it is checked out, such as main or dev, with no origin/ in front.")
+  }
 };
 var searchTraces = {
   name: "search_traces",
@@ -43016,13 +43025,13 @@ var getExperimentGroup = {
 var saveExperiment = {
   name: "save_experiment",
   title: "Save Experiment",
-  description: "Update an existing experiment. Every experiment should have a name saying what the run changes: pass --name when launching the replay, and use this tool to name any run that has none. Provide the experiment ID and at least one of name, notes, experimentGroupId, baselineExperimentId, or status. Omitted fields keep their current values; pass an empty notes string to clear notes, or a group id to move the experiment to that existing group. Set baselineExperimentId to the earlier experiment this one is compared against, such as the run before the change it tests, or null to clear it. Set status when a replay stopped without finishing. completed grades the traces that landed, and interrupted marks a pending experiment as stopped so it can be resumed later.",
+  description: "Update an existing experiment. Every experiment should have a name saying what the run changes: pass --name when launching the replay, and use this tool to name any run that has none. Provide the experiment ID and at least one of name, notes, experimentGroupId, baselineExperimentId, or status. Omitted fields keep their current values; pass an empty notes string to clear notes, or a group id to move the experiment to that existing group. Set baselineExperimentId to the earlier experiment this one is compared against, such as the run before the change it tests, or null to compare it with the original traces. Set status when a replay stopped without finishing. completed grades the traces that landed, and interrupted marks a pending experiment as stopped so it can be resumed later.",
   inputSchema: {
     experimentId: external_exports.uuid().describe("The experiment ID to update"),
     name: external_exports.string().trim().min(1).max(120).optional().describe("What this run changes, in a few words, such as 'baseline' or 'shorter system prompt'. Bitfab already records the commit, branch, tree state, datasets, and who ran it with every experiment, so do not repeat them here."),
     notes: external_exports.string().max(1e4).optional().describe("Run conditions Bitfab cannot see on its own, such as an environment override or a forced feature flag. Omit to keep existing notes; pass an empty string to clear them."),
     experimentGroupId: external_exports.uuid().optional().describe("Existing experiment group id to move this experiment into, when it belongs with that group's series of runs testing one thing. Omit to keep its current group. An experiment cannot be taken out of a group here."),
-    baselineExperimentId: external_exports.uuid().nullable().optional().describe("The earlier experiment this one is compared against, such as the run of the code before the change this experiment tests. The experiment page and the written summary measure the change against it. Must be another experiment in the same organization. Omit to keep the current baseline; pass null to clear it."),
+    baselineExperimentId: external_exports.uuid().nullable().optional().describe("The earlier experiment this one is compared against, such as the run of the code before the change this experiment tests. The experiment page and the written summary measure the change against it. Must be another experiment in the same organization. Omit to keep the current baseline, which a new experiment gets from its trace function's baseline branch; pass null to compare with the original traces."),
     status: external_exports.enum(["completed", "interrupted"]).optional().describe("completed finishes the replay and grades the traces that landed. interrupted marks a pending experiment as stopped. Omit to keep the current status.")
   }
 };
@@ -43261,6 +43270,7 @@ var ALL_TOOL_CONTRACTS = [
   listOrganizations,
   getDatabaseConnectionStatus,
   listTraceFunctions,
+  saveTraceFunction,
   searchTraces,
   getTraces,
   getTraceVerdicts,
