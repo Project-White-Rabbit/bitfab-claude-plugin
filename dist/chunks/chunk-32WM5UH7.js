@@ -30961,8 +30961,8 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.87.0",
-  python: "0.87.0",
+  typescript: "0.87.1",
+  python: "0.87.1",
   ruby: "0.86.2",
   go: "0.86.1"
 };
@@ -43592,8 +43592,8 @@ Running the agent against the current code:
 - \`--trace-ids <id>,<id>\` replays specific traces; with \`--dataset-id\`, as a subset of that dataset. \`--attempts <n>\` repeats each trace. \`--cloud\` runs it on GitHub Actions. \`--help\` lists every option.
 ${platform.replaysNeedSessionIdFromContext ? REPLAY_SESSION_ID_LINE : ""}- Each replay creates an experiment. ${getReplayStatus.name} reports its progress. If it stopped early, resume it with the same command plus \`--resume <experiment-id>\`, minus the flags that pick traces.
 
-Rerunning a trace for real:
-- \`bitfab-seed --registry <registry-path> <trace-function-key> --from-trace <trace-id>\` reruns the function on a trace's inputs under the same trace ID. It runs side effects for real, so warn the user first.
+Scenarios from traces:
+- \`bitfab-seed --registry <registry-path> <trace-function-key> --from-trace <trace-id>\` makes its scenario and runs nothing. Run it with \`--scenario-ids\`. Ruby and Go rerun the trace for real, so warn the user there.
 
 Waiting for replays:
 - A foreground run ends with its results. Start a long one, or one with \`--cloud\` (add \`--cloud-detach\`), in the background, and read its results with ${getExperiment.name} once it finishes.
