@@ -1,10 +1,10 @@
 import { createRequire as __bitfabCreateRequire } from 'node:module'; const require = __bitfabCreateRequire(import.meta.url);
 import {
   platform
-} from "../chunks/chunk-FT6PNLVS.js";
+} from "../chunks/chunk-5OY6B5YN.js";
 import {
   runOpenExperiments
-} from "../chunks/chunk-7KCSXUO7.js";
+} from "../chunks/chunk-SGJYTJOF.js";
 
 // _target/dist/commands/openExperiments.js
 runOpenExperiments(platform).catch((err) => {
