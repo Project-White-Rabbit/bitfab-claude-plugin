@@ -42208,7 +42208,20 @@ var DEPRECATED_TOOL_NAMES = {
   update_agent_labels: "save_agent_verdicts",
   set_human_labels: "save_human_verdicts",
   create_dataset: "save_dataset",
-  add_grader_to_experiment_group: "add_graders_to_experiment_group"
+  add_grader_to_experiment_group: "add_graders_to_experiment_group",
+  get_trace_labels: "get_trace_verdicts",
+  generate_label_evidence: "generate_verdict_evidence",
+  get_grader_labels: "get_grader_verdicts",
+  save_grader_labels: "save_grader_verdicts",
+  save_agent_labels: "save_agent_verdicts",
+  save_human_labels: "save_human_verdicts",
+  save_assertion_category: "save_category",
+  list_assertion_categories: "list_categories",
+  get_assertion_category: "get_category",
+  delete_assertion_category: "delete_category",
+  save_trace_assertions: "save_assertions",
+  get_trace_assertions: "get_assertions",
+  list_trace_assertions: "list_assertions"
 };
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -42225,8 +42238,8 @@ function rewriteRenamedToolArguments(deprecatedName, args) {
 }
 var DEPRECATED_ARGUMENT_NAMES = {
   search_traces: { testRunId: "experimentId" },
+  save_verdicts: { testRunId: "experimentId" },
   save_agent_verdicts: { testRunId: "experimentId" },
-  save_agent_labels: { testRunId: "experimentId" },
   rerun_graders_on_experiment: { testRunId: "experimentId" },
   add_graders_to_experiment: { testRunId: "experimentId" },
   remove_graders_from_experiment: { testRunId: "experimentId" },
@@ -42363,14 +42376,69 @@ function toolConfig(contract) {
 function isRecord2(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function appendToolParameterWarning(result, warning) {
+function appendToolParameterWarnings(result, warnings) {
   if (!isRecord2(result) || !Array.isArray(result.content)) {
     return result;
   }
   return {
     ...result,
-    content: [...result.content, { type: "text", text: warning }]
+    content: [
+      ...result.content,
+      ...warnings.map((warning) => ({ type: "text", text: warning }))
+    ]
   };
+}
+function schemaDefinition(schema) {
+  if (!isRecord2(schema) || !isRecord2(schema._zod) || !isRecord2(schema._zod.def)) {
+    return null;
+  }
+  return schema._zod.def;
+}
+var SCHEMA_WRAPPER_DEPTH = 8;
+function takesAnyField(objectDefinition) {
+  const catchall = schemaDefinition(objectDefinition.catchall);
+  return catchall !== null && catchall.type !== "never";
+}
+function entryFieldNames(schema) {
+  let definition = schemaDefinition(schema);
+  for (let depth = 0; depth < SCHEMA_WRAPPER_DEPTH && definition !== null; depth += 1) {
+    if (definition.type === "optional" || definition.type === "nullable" || definition.type === "default") {
+      definition = schemaDefinition(definition.innerType);
+    } else if (definition.type === "pipe") {
+      definition = schemaDefinition(definition.out);
+    } else if (definition.type === "array") {
+      const element = schemaDefinition(definition.element);
+      return element?.type === "object" && isRecord2(element.shape) && !takesAnyField(element) ? Object.keys(element.shape) : null;
+    } else {
+      return null;
+    }
+  }
+  return null;
+}
+function pluralLabel(count, one, many) {
+  return count === 1 ? one : many;
+}
+function unsupportedParameterWarning(warning) {
+  const count = warning.unsupportedNames.length;
+  return `Warning: ${warning.receiver} ignored unsupported ${pluralLabel(count, "parameter", "parameters")} for ${warning.name}: ${warning.unsupportedNames.join(", ")}. ${warning.name} takes: ${warning.supportedNames.join(", ")}. Update Bitfab if you expected ${pluralLabel(count, "it", "them")} to take effect.`;
+}
+function unsupportedEntryFieldWarnings(warning) {
+  return Object.entries(warning.args).flatMap(([argument, value]) => {
+    const fieldNames = entryFieldNames(warning.inputSchema[argument]);
+    const entries = parseJsonString(value);
+    if (fieldNames === null || !Array.isArray(entries)) {
+      return [];
+    }
+    const unsupported = [
+      ...new Set(entries.flatMap((entry) => isRecord2(entry) ? Object.keys(entry).filter((field) => !fieldNames.includes(field)) : []))
+    ];
+    if (unsupported.length === 0) {
+      return [];
+    }
+    return [
+      `Warning: ${warning.receiver} ignored unsupported ${pluralLabel(unsupported.length, "field", "fields")} in the entries of ${argument} for ${warning.name}: ${unsupported.join(", ")}. Each entry takes: ${fieldNames.join(", ")}. Update Bitfab if you expected ${pluralLabel(unsupported.length, "it", "them")} to take effect.`
+    ];
+  });
 }
 var ASSERTION_STATUS_VALUES = '"draft" (was "pending"), "confirmed" (was "approved"), or "rejected"';
 function renamedAssertionStatusRefusal(args) {
@@ -42406,18 +42474,51 @@ function installToolParameterWarnings(protocolServer, contracts, receiver) {
     if (refusal !== null) {
       return { content: [{ type: "text", text: refusal }], isError: true };
     }
-    const supportedNames = new Set(Object.keys(toolContract.inputSchema));
-    const unsupportedNames = Object.keys(args).filter((key) => !supportedNames.has(key));
-    if (unsupportedNames.length === 0) {
+    const supportedNames = Object.keys(toolContract.inputSchema);
+    const unsupportedNames = Object.keys(args).filter((key) => !supportedNames.includes(key));
+    const warnings = [
+      ...unsupportedNames.length === 0 ? [] : [
+        unsupportedParameterWarning({
+          receiver,
+          name,
+          unsupportedNames,
+          supportedNames
+        })
+      ],
+      ...unsupportedEntryFieldWarnings({
+        receiver,
+        name,
+        inputSchema: toolContract.inputSchema,
+        args
+      })
+    ];
+    if (warnings.length === 0) {
       return originalHandler(request, extra);
     }
-    const supportedArgs = Object.fromEntries(Object.entries(args).filter(([key]) => supportedNames.has(key)));
+    const supportedArgs = Object.fromEntries(Object.entries(args).filter(([key]) => supportedNames.includes(key)));
     const result = await originalHandler({
       ...request,
       params: { ...request.params, arguments: supportedArgs }
     }, extra);
-    const parameterLabel = unsupportedNames.length === 1 ? "parameter" : "parameters";
-    return appendToolParameterWarning(result, `Warning: ${receiver} ignored unsupported ${parameterLabel} for ${name}: ${unsupportedNames.join(", ")}. Update Bitfab if you expected ${unsupportedNames.length === 1 ? "it" : "them"} to take effect.`);
+    return appendToolParameterWarnings(result, warnings);
+  });
+}
+function hideToolsFromList(protocolServer, contracts) {
+  const method = "tools/list";
+  const originalHandler = protocolServer._requestHandlers.get(method);
+  if (!originalHandler) {
+    throw new Error("Cannot hide tools from the list before tools register");
+  }
+  const hiddenNames = new Set(contracts.map((toolContract) => toolContract.name));
+  protocolServer._requestHandlers.set(method, async (request, extra) => {
+    const result = await originalHandler(request, extra);
+    if (!isRecord2(result) || !Array.isArray(result.tools)) {
+      return result;
+    }
+    return {
+      ...result,
+      tools: result.tools.filter((tool) => !(isRecord2(tool) && hiddenNames.has(String(tool.name))))
+    };
   });
 }
 var getBitfabApiKey = {
@@ -42480,7 +42581,7 @@ var searchTraces = {
     ]))).optional().describe("Filter by up to 10 caller metadata key/value pairs. Matches exact values case-insensitively; all pairs must match."),
     name: external_exports.string().trim().min(1).max(256).transform((value) => value.toLowerCase()).optional().describe("Filter by the trace's name, the title set by setName or seedTrace. Matches the name's words in order, so 'Order ABC' also matches 'Order ABC 123', and it matches whole words rather than inside a word. Case-insensitive. Use nameContains to match inside a word or on a partial word."),
     nameContains: external_exports.string().trim().min(3).max(256).transform((value) => value.toLowerCase()).optional().describe("Filter by any part of the trace's name, including inside a word, matched case-insensitively. Needs at least 3 characters. Use name instead to match whole words in order."),
-    verdictSource: external_exports.enum(["human", "agent", "bitfab_judge"]).optional().describe('Filter by who gave the verdict: "human" for verdicts a person gave, "agent" for verdicts a coding agent gave (save_agent_verdicts or the SDKs), "bitfab_judge" for verdicts Bitfab\'s assertion judge gave. Omit to include any source. This filters on authorship only; for trust, use the separate `validated` parameter.'),
+    verdictSource: external_exports.enum(["human", "agent", "bitfab_judge"]).optional().describe('Filter by who gave the verdict: "human" for verdicts a person gave, "agent" for verdicts a coding agent gave (save_verdicts with source "agent", or the SDKs), "bitfab_judge" for verdicts Bitfab\'s assertion judge gave. Omit to include any source. This filters on authorship only; for trust, use the separate `validated` parameter.'),
     labelSource: external_exports.enum(["human", "agent", "bitfab_judge"]).optional().meta({ deprecated: true }).describe("Deprecated: the old name for verdictSource. Ignored when verdictSource is also sent."),
     validated: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe('If true, only return traces with a validated verdict: one a person gave, or one an agent gave that a person has confirmed (`confirmedAt` is set). Use this when you want verdicts someone has reviewed. Combine with `verdictSource: "agent"` to get only confirmed agent verdicts (leaving out the ones a person gave). Omit (or pass false) to include unconfirmed verdicts too.'),
     verdictResult: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Filter by verdict: true for passing verdicts, false for failing verdicts"),
@@ -42508,7 +42609,7 @@ var getTraces = {
 var getTraceVerdicts = {
   name: "get_trace_verdicts",
   title: "Get Trace Verdicts",
-  description: `Read just the verdicts for one or more traces by ID: returns each trace's pass/fail verdict, its annotation (the reviewer's reasoning), its saved { spanId, text } evidence, and whether the verdict is human-validated (a person gave or confirmed it). Per-assertion verdicts follow on indented lines, one per assertion, keyed by the assertionId the write used, each with its own verdict, annotation, evidence, confidence, and author, so a verdict written per assertion reads back per assertion rather than as a tally. A verdict reads ABSTAINED when the judge could not find the evidence the assertion needed: it counts as a fail in the passed/failed tally and the trace's verdict, and the tally also says how many of the fails were abstentions, so you can tell judge coverage from the agent's behavior. No span content, inputs, or outputs are loaded, so the response is small and one call accepts up to ${GET_TRACE_VERDICTS_MAX_IDS} IDs. Use this to load a whole dataset's verdicts into context in a single call (e.g. when building or confirming a dataset). When you need a trace's actual inputs/outputs/spans, use get_traces instead. This returns verdicts on runs that already happened; for what a trace SHOULD do on its next replay, use get_trace_assertions.`,
+  description: `Read just the verdicts for one or more traces by ID: returns each trace's pass/fail verdict, its annotation (the reviewer's reasoning), its saved { spanId, text } evidence, and whether the verdict is human-validated (a person gave or confirmed it). Per-assertion verdicts follow on indented lines, one per assertion, keyed by the assertionId the write used, each with its own verdict, annotation, evidence, confidence, and author, so a verdict written per assertion reads back per assertion rather than as a tally. A verdict reads ABSTAINED when the judge could not find the evidence the assertion needed: it counts as a fail in the passed/failed tally and the trace's verdict, and the tally also says how many of the fails were abstentions, so you can tell judge coverage from the agent's behavior. No span content, inputs, or outputs are loaded, so the response is small and one call accepts up to ${GET_TRACE_VERDICTS_MAX_IDS} IDs. Use this to load a whole dataset's verdicts into context in a single call (e.g. when building or confirming a dataset). When you need a trace's actual inputs/outputs/spans, use get_traces instead. This returns verdicts on runs that already happened; for what a trace SHOULD do on its next replay, use get_assertions.`,
   inputSchema: {
     traceIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(GET_TRACE_VERDICTS_MAX_IDS)).describe(`Trace IDs to read verdicts for (1-${GET_TRACE_VERDICTS_MAX_IDS})`)
   }
@@ -42516,7 +42617,7 @@ var getTraceVerdicts = {
 var generateVerdictEvidence = {
   name: "generate_verdict_evidence",
   title: "Generate Verdict Evidence",
-  description: "Suggest span-by-span evidence that could support a verdict on one assertion on a specific evaluated trace. Pass the original or replay trace being judged; an inherited assertion is checked against that replay's spans. The service narrows the selected trace to spans relevant to the assertion, then returns evidence items with traceId, assertionId, spanId, text, spanName, signature-only parameters (names and runtime types, never values), spanType, and isMocked. Use get_trace_assertions to obtain assertion IDs. Saved `{ spanId, text }` evidence is read with get_trace_verdicts instead.",
+  description: "Suggest span-by-span evidence that could support a verdict on one assertion on a specific evaluated trace. Pass the original or replay trace being judged; an inherited assertion is checked against that replay's spans. The service narrows the selected trace to spans relevant to the assertion, then returns evidence items with traceId, assertionId, spanId, text, spanName, signature-only parameters (names and runtime types, never values), spanType, and isMocked. Use get_assertions to obtain assertion IDs. Saved `{ spanId, text }` evidence is read with get_trace_verdicts instead.",
   inputSchema: {
     traceId: external_exports.uuid().describe("The original or replay trace whose spans should be evaluated."),
     assertionId: external_exports.uuid().describe("The assertion the evidence would support.")
@@ -42537,7 +42638,7 @@ var getSpanField = {
 var getSpan = {
   name: "get_span",
   title: "Get Span",
-  description: `Read one span from its span ID alone, with no trace ID: the span's output, and the trace and traced function it belongs to, so you can follow up with get_traces, get_span_field, or get_trace_assertions. Accepts the Bitfab span ID (the \`[ID: ...]\` get_traces prints) or the span ID your code's SDK sent. The output is returned up to ${SPAN_READ_MAX_RESPONSE_CHARS} chars per call; when it is longer, the response says which offset reads the next part. A span that cannot be found names the organization that was searched, because a span from another organization reads as not found: switch organizations and try again.`,
+  description: `Read one span from its span ID alone, with no trace ID: the span's output, and the trace and traced function it belongs to, so you can follow up with get_traces, get_span_field, or get_assertions. Accepts the Bitfab span ID (the \`[ID: ...]\` get_traces prints) or the span ID your code's SDK sent. The output is returned up to ${SPAN_READ_MAX_RESPONSE_CHARS} chars per call; when it is longer, the response says which offset reads the next part. A span that cannot be found names the organization that was searched, because a span from another organization reads as not found: switch organizations and try again.`,
   inputSchema: {
     spanId: external_exports.string().trim().min(1).max(256).describe("The span ID: Bitfab's span ID, or the span ID your code's SDK sent"),
     maxChars: external_exports.preprocess(parseJsonString, external_exports.number().int().positive()).optional().describe(`Maximum characters of the span's output to return (default and upper limit ${SPAN_READ_MAX_RESPONSE_CHARS}). Larger values are treated as ${SPAN_READ_MAX_RESPONSE_CHARS}.`),
@@ -42552,7 +42653,7 @@ var confidenceShape = external_exports.enum(["VeryLow", "Low", "Medium", "High",
 var MAX_VERDICTS_PER_REQUEST = 200;
 var agentVerdictEntryShape = external_exports.object({
   traceId: external_exports.uuid().optional().describe("The trace ID to update. Provide this OR originalTraceId, not both."),
-  assertionId: external_exports.uuid().optional().describe("The assertion this verdict scores, taken from the `[ID: ...]` get_trace_assertions prints. Required unless `archive` is true: verdicts are never written directly on a trace. A replay may name an assertion it inherited from the original trace it was replayed from."),
+  assertionId: external_exports.uuid().optional().describe("The assertion this verdict scores, taken from the `[ID: ...]` get_assertions prints. Required unless `archive` is true: verdicts are never written directly on a trace. A replay may name an assertion it inherited from the original trace it was replayed from."),
   originalTraceId: external_exports.uuid().optional().describe("For replay verdicts: the original trace ID the replay item was replayed from (the replay item's originalTraceId). The server resolves it to the replay trace via lineage, so you never need a server replay trace id. Requires the top-level experimentId. Provide this OR traceId, not both."),
   sourceTraceId: external_exports.uuid().optional().meta({ deprecated: true }).describe("Deprecated alias for originalTraceId. Prefer originalTraceId; accepted for back-compat."),
   attempt: external_exports.number().int().min(0).optional().describe("For replay verdicts on an experiment that ran each trace more than once: which attempt of originalTraceId this verdict is for (0-based, the replay item's attempt). Defaults to 0, so single-attempt callers never need it."),
@@ -42565,49 +42666,69 @@ var agentVerdictEntryShape = external_exports.object({
   confidence: confidenceShape.optional().describe('How confident you are in this verdict: VeryLow / Low / Medium / High / VeryHigh. Shown beside the verdict; low-confidence verdicts are put first for human review. Optional; only meaningful with a "pass" or "fail" verdict.'),
   evidence: verdictEvidenceShape.nullable().optional().describe("Span-by-span evidence for this verdict. Omit it to preserve existing evidence. Pass null to clear existing evidence.")
 });
-var saveAgentVerdicts = {
+var saveAgentVerdicts = retired({
   name: "save_agent_verdicts",
   title: "Save Agent Verdicts",
-  description: "Set, skip, abstain on, or archive the agent's pass/fail verdict on one or more of a trace's confirmed assertions (`verdictSource=\"agent\"`). Every verdict, skip, and abstention scores ONE assertion and must carry its `assertionId` (the `[ID: ...]` get_trace_assertions prints). Verdicts are only ever written on assertions, never directly on a trace: a trace with no confirmed assertions gets no verdict, so add assertions first (save_trace_assertions) or report your judgment in the conversation. Use this AFTER you have read the traces with get_traces and decided yourself whether each one looks like a pass, a fail, or genuinely cannot be judged. To set a verdict, pass `verdict` (\"pass\" or \"fail\") and `annotation` (your reasoning, shown to the human reviewer beside the verdict). Add `evidence` as `{ spanId, text }` entries to ground that reasoning in spans on the evaluated trace. Optionally pass `confidence` (`VeryLow|Low|Medium|High|VeryHigh`) to record how confident you are, shown beside the verdict so reviewers can look at low-confidence verdicts first. To explicitly skip an assertion you cannot decide on (instead of leaving it with no verdict), pass `skip: true` and omit verdict. That records an explicit skip so coverage checks know you intentionally did not judge it, and `annotation` still applies: pass it to say why the verdict was withheld (the check never ran, the tape was punctured, the run never terminated), which is the only place a reader learns that. A skip with no annotation clears the note the previous verdict carried, so a stale reason never sits under a withheld verdict. When you read the trace and the evidence does not show the part of the run the assertion checks at all (the message it sent, the call it made, the answer it gave), so nothing can confirm or deny the assertion, pass `verdict: \"abstained\"`. That is counted as a FAIL in every pass rate, since anything short of an evidenced pass is a fail, but it is stored and shown as an abstention so a reader sees judge coverage rather than the agent's behavior; `annotation` says what the evidence would have had to show. Abstaining is not a skip: a skip is for a check that never ran, an abstention is for a check that ran and found nothing to judge. To clear a previously-set agent verdict (e.g., you changed your mind or judged the wrong trace), pass `archive: true` and omit verdict/annotation; an archive may omit `assertionId` to clear an old whole-trace agent verdict. A verdict counts as soon as it is written; there is no confirmation step, and a person can override it with their own verdict. You can also give a verdict on an assertion Bitfab's judge already decided (shown with source `bitfab_judge`): yours is saved beside the judge's and becomes the one counted, unless a person gave one, and archiving yours makes the judge's count again. Archiving is non-destructive: the row is hidden from all reads but kept for audit, and you can immediately judge the assertion again from scratch. For replay results, key each verdict by the replay item's `originalTraceId` (the original trace it was replayed from; `sourceTraceId` is accepted as a deprecated alias) plus the top-level `experimentId` instead of a `traceId`: the server resolves it to the replay trace via lineage, so you never need a server-generated replay trace id. When the experiment ran each trace more than once, also pass the item's `attempt` so each attempt gets its own verdict. Returns an agent-readable summary with one parseable effective verdict line per entry you sent (so a trace scored on several assertions gets one line per assertion), keyed by the id you supplied (`originalTraceId` for replay verdicts, otherwise `traceId`), so command callers can verify persistence. Before judging a replay, call get_trace_assertions on the original trace ids: an assertion says what the user asked this specific case to do, so the verdict is measured against that rather than a guess. When an assertion's target cannot be found on the trace you are judging, the check never ran, so pass `skip: true` for that assertion rather than recording a FAIL. Send one entry per assertion, all in the same call. get_trace_verdicts reads these back one line per assertion, keyed by the same assertionId, so a per-assertion write is verifiable per assertion. The old `labels` array, with `label` (true or false) and `abstain` on each entry, is still accepted.",
+  description: "Set, skip, abstain on, or archive the agent's pass/fail verdict on one or more of a trace's confirmed assertions (`verdictSource=\"agent\"`). Every verdict, skip, and abstention scores ONE assertion and must carry its `assertionId` (the `[ID: ...]` get_assertions prints). Verdicts are only ever written on assertions, never directly on a trace: a trace with no confirmed assertions gets no verdict, so add assertions first (save_assertions) or report your judgment in the conversation. Use this AFTER you have read the traces with get_traces and decided yourself whether each one looks like a pass, a fail, or genuinely cannot be judged. To set a verdict, pass `verdict` (\"pass\" or \"fail\") and `annotation` (your reasoning, shown to the human reviewer beside the verdict). Add `evidence` as `{ spanId, text }` entries to ground that reasoning in spans on the evaluated trace. Optionally pass `confidence` (`VeryLow|Low|Medium|High|VeryHigh`) to record how confident you are, shown beside the verdict so reviewers can look at low-confidence verdicts first. To explicitly skip an assertion you cannot decide on (instead of leaving it with no verdict), pass `skip: true` and omit verdict. That records an explicit skip so coverage checks know you intentionally did not judge it, and `annotation` still applies: pass it to say why the verdict was withheld (the check never ran, the tape was punctured, the run never terminated), which is the only place a reader learns that. A skip with no annotation clears the note the previous verdict carried, so a stale reason never sits under a withheld verdict. When you read the trace and the evidence does not show the part of the run the assertion checks at all (the message it sent, the call it made, the answer it gave), so nothing can confirm or deny the assertion, pass `verdict: \"abstained\"`. That is counted as a FAIL in every pass rate, since anything short of an evidenced pass is a fail, but it is stored and shown as an abstention so a reader sees judge coverage rather than the agent's behavior; `annotation` says what the evidence would have had to show. Abstaining is not a skip: a skip is for a check that never ran, an abstention is for a check that ran and found nothing to judge. To clear a previously-set agent verdict (e.g., you changed your mind or judged the wrong trace), pass `archive: true` and omit verdict/annotation; an archive may omit `assertionId` to clear an old whole-trace agent verdict. A verdict counts as soon as it is written; there is no confirmation step, and a person can override it with their own verdict. You can also give a verdict on an assertion Bitfab's judge already decided (shown with source `bitfab_judge`): yours is saved beside the judge's and becomes the one counted, unless a person gave one, and archiving yours makes the judge's count again. Archiving is non-destructive: the row is hidden from all reads but kept for audit, and you can immediately judge the assertion again from scratch. For replay results, key each verdict by the replay item's `originalTraceId` (the original trace it was replayed from; `sourceTraceId` is accepted as a deprecated alias) plus the top-level `experimentId` instead of a `traceId`: the server resolves it to the replay trace via lineage, so you never need a server-generated replay trace id. When the experiment ran each trace more than once, also pass the item's `attempt` so each attempt gets its own verdict. Returns an agent-readable summary with one parseable effective verdict line per entry you sent (so a trace scored on several assertions gets one line per assertion), keyed by the id you supplied (`originalTraceId` for replay verdicts, otherwise `traceId`), so command callers can verify persistence. Before judging a replay, call get_assertions on the original trace ids: an assertion says what the user asked this specific case to do, so the verdict is measured against that rather than a guess. When an assertion's target cannot be found on the trace you are judging, the check never ran, so pass `skip: true` for that assertion rather than recording a FAIL. Send one entry per assertion, all in the same call. get_trace_verdicts reads these back one line per assertion, keyed by the same assertionId, so a per-assertion write is verifiable per assertion. The old `labels` array, with `label` (true or false) and `abstain` on each entry, is still accepted.",
   inputSchema: {
     experimentId: external_exports.uuid().optional().describe("The experiment ID. Required when any verdict targets a trace by originalTraceId (replay verdicts); ignored otherwise."),
     verdicts: external_exports.preprocess(parseJsonString, external_exports.array(agentVerdictEntryShape).min(1).max(MAX_VERDICTS_PER_REQUEST)).optional().describe(`One entry per confirmed assertion, each carrying its assertionId; an archive entry may omit it (1-${MAX_VERDICTS_PER_REQUEST}). Required unless the deprecated labels is sent.`),
     labels: external_exports.preprocess(parseJsonString, external_exports.array(agentVerdictEntryShape).min(1).max(MAX_VERDICTS_PER_REQUEST)).optional().meta({ deprecated: true }).describe("Deprecated: the old name for verdicts. Refused when verdicts is also sent.")
   }
-};
+}, 'Use save_verdicts with source: "agent", which names each verdict by its assertionId alone.');
 var humanVerdictEntryShape = external_exports.object({
   traceId: external_exports.uuid().describe("The trace ID the verdict is on"),
-  assertionId: external_exports.uuid().describe("The assertion this verdict scores, taken from the `[ID: ...]` get_trace_assertions prints. Required: verdicts are never written directly on a trace."),
+  assertionId: external_exports.uuid().describe("The assertion this verdict scores, taken from the `[ID: ...]` get_assertions prints. Required: verdicts are never written directly on a trace."),
   verdict: external_exports.enum(["pass", "fail"]).optional().describe('"pass" or "fail". Required unless the deprecated label is sent. A person never abstains.'),
   label: external_exports.boolean().optional().meta({ deprecated: true }).describe('Deprecated: the old spelling of verdict. true is "pass", false is "fail". Refused when verdict is also sent.'),
   annotation: external_exports.string().min(1).describe("The reasoning behind the verdict. Required."),
   confidence: confidenceShape.optional().describe("How confident the verdict is: VeryLow / Low / Medium / High / VeryHigh. Optional."),
   evidence: verdictEvidenceShape.nullable().optional().describe("Span-by-span evidence for this verdict. Omit it to preserve existing evidence. Pass null to clear existing evidence.")
 });
-var saveHumanVerdicts = {
+var saveHumanVerdicts = retired({
   name: "save_human_verdicts",
   title: "Save Human Verdicts",
-  description: "Record one or more pass/fail verdicts a person gave, which are VALIDATED immediately (`verdictSource=\"human\"`), on one or more of a trace's confirmed assertions. Unlike save_agent_verdicts (the agent's own verdicts), verdicts set here join the validated dataset the instant they are written and satisfy `search_traces` with `validated: true`. Pass `verdict` (\"pass\" or \"fail\"), `annotation` (the reasoning behind the verdict), and optionally `evidence` as `{ spanId, text }` entries grounded in the evaluated trace. Optionally pass `confidence` (`VeryLow|Low|Medium|High|VeryHigh`). USE ONLY when a person has explicitly decided the verdict, for example saving a known production bug as a test case. This records a verdict on a run that already happened; to record what a trace should do on its next replay, use save_trace_assertions. Do NOT use this for the agent's own first-pass guesses; use save_agent_verdicts for those. Every entry must carry the `assertionId` of the ONE assertion the person judged (the `[ID: ...]` get_trace_assertions prints), one entry per assertion. A person's verdict on an assertion Bitfab's judge already decided is saved beside the judge's and becomes the one counted; the judge's stays readable with source `bitfab_judge`. Verdicts are never written directly on a trace, so a trace with no confirmed assertions needs assertions first (save_trace_assertions). get_trace_verdicts reads these back one line per assertion, keyed by the same assertionId, so a per-assertion write is verifiable per assertion. The old `labels` array, with `label` (true or false) on each entry, is still accepted.",
+  description: "Record one or more pass/fail verdicts a person gave, which are VALIDATED immediately (`verdictSource=\"human\"`), on one or more of a trace's confirmed assertions. Unlike save_agent_verdicts (the agent's own verdicts), verdicts set here join the validated dataset the instant they are written and satisfy `search_traces` with `validated: true`. Pass `verdict` (\"pass\" or \"fail\"), `annotation` (the reasoning behind the verdict), and optionally `evidence` as `{ spanId, text }` entries grounded in the evaluated trace. Optionally pass `confidence` (`VeryLow|Low|Medium|High|VeryHigh`). USE ONLY when a person has explicitly decided the verdict, for example saving a known production bug as a test case. This records a verdict on a run that already happened; to record what a trace should do on its next replay, use save_assertions. Do NOT use this for the agent's own first-pass guesses; use save_agent_verdicts for those. Every entry must carry the `assertionId` of the ONE assertion the person judged (the `[ID: ...]` get_assertions prints), one entry per assertion. A person's verdict on an assertion Bitfab's judge already decided is saved beside the judge's and becomes the one counted; the judge's stays readable with source `bitfab_judge`. Verdicts are never written directly on a trace, so a trace with no confirmed assertions needs assertions first (save_assertions). get_trace_verdicts reads these back one line per assertion, keyed by the same assertionId, so a per-assertion write is verifiable per assertion. The old `labels` array, with `label` (true or false) on each entry, is still accepted.",
   inputSchema: {
     verdicts: external_exports.preprocess(parseJsonString, external_exports.array(humanVerdictEntryShape).min(1).max(MAX_VERDICTS_PER_REQUEST)).optional().describe(`One entry per confirmed assertion, each carrying its assertionId (1-${MAX_VERDICTS_PER_REQUEST}). Required unless the deprecated labels is sent.`),
     labels: external_exports.preprocess(parseJsonString, external_exports.array(humanVerdictEntryShape).min(1).max(MAX_VERDICTS_PER_REQUEST)).optional().meta({ deprecated: true }).describe("Deprecated: the old name for verdicts. Refused when verdicts is also sent.")
   }
-};
+}, 'Use save_verdicts with source: "human", which names each verdict by its assertionId alone.');
 var externalAssertionVerdictEntryShape = external_exports.object({
-  assertionId: external_exports.uuid().describe("The external assertion this verdict scores, taken from the `[ID: ...]` get_trace_assertions prints. The trace is the one the assertion is on, so no trace ID is needed."),
+  assertionId: external_exports.uuid().describe("The external assertion this verdict scores, taken from the `[ID: ...]` get_assertions prints. The trace is the one the assertion is on, so no trace ID is needed."),
   attempt: external_exports.number().int().min(0).optional().describe("With experimentId, on an experiment that ran each trace more than once: which attempt this verdict is for (0-based). Defaults to 0."),
   verdict: external_exports.enum(["pass", "fail"]).describe('"pass" or "fail".'),
   annotation: external_exports.string().min(1).optional().describe("The reasoning behind the verdict. Optional."),
   confidence: confidenceShape.optional().describe("How confident the verdict is: VeryLow / Low / Medium / High / VeryHigh. Optional."),
   evidence: verdictEvidenceShape.nullable().optional().describe("Span-by-span evidence for this verdict. Omit it to preserve existing evidence. Pass null to clear existing evidence.")
 });
-var saveAssertionVerdicts = {
+var saveAssertionVerdicts = retired({
   name: "save_assertion_verdicts",
   title: "Save Assertion Verdicts",
-  description: `Record verdicts for EXTERNAL assertions: assertions created with save_trace_assertions \`kind: "external"\`, which Bitfab never judges because the user evaluates the trace somewhere else (their own eval harness, CI, a review queue). Key each verdict by \`assertionId\` alone: the server finds the trace the assertion is on. For a replay, also pass the top-level \`experimentId\` (and \`attempt\` when the experiment ran each trace more than once), and the verdict is saved on that experiment's replay of the assertion's trace. The verdict is stored where Bitfab's judge would store its own, so it counts in every pass rate as soon as it is written, with no confirmation step; a person's verdict (save_human_verdicts) or an agent's (save_agent_verdicts) on the same assertion still counts over it. Saving again for the same assertion and trace replaces the earlier verdict. Rejects any assertion that is not external, since Bitfab decides those itself, and any assertion that is not confirmed. Up to ${MAX_VERDICTS_PER_REQUEST} entries per call; the whole call is rejected if any entry is invalid.`,
+  description: `Record verdicts for EXTERNAL assertions: assertions created with save_assertions \`kind: "external"\`, which Bitfab never judges because the user evaluates the trace somewhere else (their own eval harness, CI, a review queue). Key each verdict by \`assertionId\` alone: the server finds the trace the assertion is on. For a replay, also pass the top-level \`experimentId\` (and \`attempt\` when the experiment ran each trace more than once), and the verdict is saved on that experiment's replay of the assertion's trace. The verdict is stored where Bitfab's judge would store its own, so it counts in every pass rate as soon as it is written, with no confirmation step; a person's verdict (save_human_verdicts) or an agent's (save_agent_verdicts) on the same assertion still counts over it. Saving again for the same assertion and trace replaces the earlier verdict. Rejects any assertion that is not external, since Bitfab decides those itself, and any assertion that is not confirmed. Up to ${MAX_VERDICTS_PER_REQUEST} entries per call; the whole call is rejected if any entry is invalid.`,
   inputSchema: {
     experimentId: external_exports.uuid().optional().describe("For replay verdicts: the experiment whose replay of each assertion's trace the verdicts are on. Omit it for verdicts on the trace the assertion is on."),
     verdicts: external_exports.preprocess(parseJsonString, external_exports.array(externalAssertionVerdictEntryShape).min(1).max(MAX_VERDICTS_PER_REQUEST)).describe(`One entry per external assertion (1-${MAX_VERDICTS_PER_REQUEST}).`)
+  }
+}, 'Use save_verdicts with source: "external".');
+var verdictEntryShape = external_exports.object({
+  assertionId: external_exports.uuid().describe("The confirmed assertion this verdict is for, taken from the `[ID: ...]` get_assertions prints. Bitfab finds the trace from the assertion, so no trace ID is needed."),
+  attempt: external_exports.number().int().min(0).optional().describe("With experimentId, on an experiment that ran each trace more than once: which attempt this verdict is for (0-based). Defaults to 0. Refused when the call has no experimentId."),
+  verdict: external_exports.enum(["pass", "fail", "abstained"]).optional().describe('"pass" or "fail". With source "agent" only, "abstained" when the evidence does not show the part of the run the assertion checks, so there was nothing to judge: it counts as a FAIL in every pass rate but is stored and shown as an abstention. Required unless `skip` or `archive` is true.'),
+  skip: external_exports.boolean().optional().describe('With source "agent" only. If true, record that the check never ran, so nothing was judged. Send it without `verdict` and without `archive`: an entry does one of the three. Pass `annotation` to say why. Default false.'),
+  archive: external_exports.boolean().optional().describe('With source "agent" only. If true, clear the verdict you gave earlier. Send it with assertionId and attempt only: an entry that also carries `verdict` or `skip` is refused. The row is hidden from reads and kept for audit, and the assertion can be judged again. Default false.'),
+  annotation: external_exports.string().min(1).optional().describe('The reasoning, shown beside the verdict. Required for a "pass" or "fail" with source "agent" or "human". Optional with source "external", with `skip: true`, and with verdict "abstained".'),
+  confidence: confidenceShape.optional().describe('How confident the verdict is: VeryLow / Low / Medium / High / VeryHigh. Optional, and only meaningful with a "pass" or "fail".'),
+  evidence: verdictEvidenceShape.nullable().optional().describe("Span-by-span evidence for this verdict. Omit it to preserve existing evidence. Pass null to clear existing evidence.")
+});
+var saveVerdicts = {
+  name: "save_verdicts",
+  title: "Save Verdicts",
+  description: `Record verdicts. A verdict says whether one run passed one confirmed assertion. Send one entry per assertion, named by \`assertionId\` alone (the \`[ID: ...]\` get_assertions prints): Bitfab finds the trace from the assertion. For a replay, also pass the top-level \`experimentId\`, and \`attempt\` on an entry when the experiment ran each trace more than once, and the verdict is saved on that experiment's replay of the assertion's trace. \`source\` says who decided every verdict in the call. "agent" is your own judgment, given after you read the run with get_traces and its assertions with get_assertions. "human" is only for a verdict a person explicitly told you: it joins the validated dataset the moment it is written, so never use it for your own guess. "external" is for an assertion of kind external, which Bitfab never judges, when the verdict comes from the user's own eval harness, CI, or review queue. Pass \`verdict\` ("pass" or "fail") with \`annotation\`, the reasoning a reviewer reads beside it, and add \`evidence\` as \`{ spanId, text }\` entries and \`confidence\` when you have them. With source "agent" you can also pass \`verdict: "abstained"\` when the evidence does not show the part of the run the assertion checks (counted as a FAIL, shown as an abstention), \`skip: true\` when the check never ran, such as when the assertion's target cannot be found on the trace, and \`archive: true\` to clear a verdict you gave earlier. A verdict counts as soon as it is written. On one assertion a person's verdict counts over an agent's, and an agent's over the one Bitfab's judge or an external source gave. A trace with no confirmed assertion takes no verdict, so add one first with save_assertions. Up to ${MAX_VERDICTS_PER_REQUEST} entries per call, and the whole call is rejected if any entry is invalid. Returns one line per entry, and get_trace_verdicts reads them back.`,
+  inputSchema: {
+    source: external_exports.enum(["agent", "human", "external"]).describe(`Who decided every verdict in this call: "agent" for your own judgment, "human" for a verdict a person explicitly told you, "external" for a verdict from the user's own eval harness, CI, or review queue on an assertion of kind external.`),
+    experimentId: external_exports.uuid().optional().describe("For replay verdicts: the experiment whose replay of each assertion's trace the verdicts are on. Omit it for verdicts on the trace the assertion is on."),
+    verdicts: external_exports.preprocess(parseJsonString, external_exports.array(verdictEntryShape).min(1).max(MAX_VERDICTS_PER_REQUEST)).describe(`One entry per confirmed assertion (1-${MAX_VERDICTS_PER_REQUEST}).`)
   }
 };
 var assertionTargetShape = external_exports.discriminatedUnion("kind", [
@@ -42622,7 +42743,7 @@ var assertionTargetShape = external_exports.discriminatedUnion("kind", [
     ]).optional().describe('Which call to check when the trace runs that span more than once, e.g. a retry loop. "first", "last" (the default), or a 0-based index. Leave it off unless the repetition matters.')
   }).describe("Check one span by name rather than the whole trace, e.g. that a particular tool call was made with the right arguments.")
 ]).describe('SCOPE: what part of the trace under evaluation this assertion is checked against. OMIT IT for the whole trace, which is the common case and the right default when unsure. On an edit, omitting it keeps the current scope, and passing null returns the assertion to the whole trace. Pass { "kind": "output" } to check only the final output, or { "kind": "span", "name": "..." } to check one span. Scoping narrows what a judge looks at, so a wrong scope hides real failures. A target naming something the evaluated trace does not contain makes the check ERRORED, never passed, because a check that could not run must never look like a check that succeeded.');
-var assertionKindShape = external_exports.enum(["bitfab", "external"]).describe(`KIND: optional, and only on the call that creates the assertion. Omit it (or send "bitfab") for the normal case: Bitfab decides the assertion on every replay, with its code where it has some and the LLM judge otherwise. Send "external" when the user's own system evaluates the trace (their eval harness, CI, a review queue): Bitfab never judges an external assertion, it takes no code, and the user posts each verdict with save_assertion_verdicts. An assertion's kind never changes after it is created, so sending a different kind on an edit is refused; omit it on an edit.`);
+var assertionKindShape = external_exports.enum(["bitfab", "external"]).describe(`KIND: optional, and only on the call that creates the assertion. Omit it (or send "bitfab") for the normal case: Bitfab decides the assertion on every replay, with its code where it has some and the LLM judge otherwise. Send "external" when the user's own system evaluates the trace (their eval harness, CI, a review queue): Bitfab never judges an external assertion, it takes no code, and the user posts each verdict with save_verdicts and source "external". An assertion's kind never changes after it is created, so sending a different kind on an edit is refused; omit it on an edit.`);
 var assertionCodeShape = external_exports.object({
   source: external_exports.string().trim().min(1).max(2e4).describe('Body of an async function in plain JavaScript, with no type annotations, called with `spans` (every span of the run in start order, each { name, index, hasData } without its data), `input`, and `output` (the run\'s root input and output). Read span data with `await named("span name")`, which returns the spans with that name with { name, index, input, output, metadata }, or `await span.data()`. Count or order spans from `spans` without loading data. It returns "pass", "fail", or "defer", or { result, reason } with a short reason. Return "pass" or "fail" when the facts the code read settle the assertion, and "defer" to hand the run to the LLM judge, for example when the part the code can read holds and the rest needs reading what text means. A defer may carry data, { result: "defer", reason, data }, with the values the code found that the judge needs to decide, such as the sent email\'s subject and body; the judge reads the reason and data alongside the run. A thrown error counts as "defer" with no data. Copy ids, recipients, and times from the trace as literals, never match the wording of prose, and guard every read so it never throws on a missing field. It runs in a sandbox with no network, files, or timers, gets one second of compute, and may load the data of at most 50 spans within ten seconds.'),
   spanNames: external_exports.array(external_exports.string().min(1)).max(50).describe("Every span name the code expects a correct run to produce. Leave out names it only checks did not run. When one of these is missing from a replay and from the other replays sampled for the same function, the code is reported as broken rather than failing the replay.")
@@ -42636,7 +42757,7 @@ var optionalAssertionStatus = () => external_exports.enum(["draft", "confirmed",
 var saveCategory = {
   name: "save_category",
   title: "Save Category",
-  description: "Create or edit a category shared within this organization. A category groups assertions and scenarios. Returns its ID, which save_trace_assertions takes as category_id. Omit id to create. Pass an existing id to edit. Omit description on an edit to preserve it. Pass an empty description to clear it. Editing the title or description returns every assertion filed under it to draft.",
+  description: "Create or edit a category shared within this organization. A category groups assertions and scenarios. Returns its ID, which save_assertions takes as category_id. Omit id to create. Pass an existing id to edit. Omit description on an edit to preserve it. Pass an empty description to clear it. Editing the title or description returns every assertion filed under it to draft.",
   inputSchema: {
     id: external_exports.uuid().optional().describe("Existing category ID to edit. Omit to create a category."),
     title: external_exports.string().trim().min(1).describe("The category title."),
@@ -42646,13 +42767,13 @@ var saveCategory = {
 var listCategories = {
   name: "list_categories",
   title: "List Categories",
-  description: "List the categories in this organization with their IDs, titles, and descriptions. Use a returned ID as category_id in save_trace_assertions.",
+  description: "List the categories in this organization with their IDs, titles, and descriptions. Use a returned ID as category_id in save_assertions.",
   inputSchema: {}
 };
 var listOrganizationMembers = {
   name: "list_organization_members",
   title: "List Organization Members",
-  description: "List the people in this organization, each with their name and email. Call it before save_trace_assertions when routing an assertion to a reviewer, so `assigneeEmail` carries an address someone here actually holds rather than a guess: an email belonging to nobody in the organization fails that call. It also names who confirmed or wrote an assertion when a read shows only an email. This is the organization the API key belongs to, so it takes no arguments.",
+  description: "List the people in this organization, each with their name and email. Call it before save_assertions when routing an assertion to a reviewer, so `assigneeEmail` carries an address someone here actually holds rather than a guess: an email belonging to nobody in the organization fails that call. It also names who confirmed or wrote an assertion when a read shows only an email. This is the organization the API key belongs to, so it takes no arguments.",
   inputSchema: {}
 };
 var getCategory = {
@@ -42667,50 +42788,32 @@ var deleteCategory = {
   description: "Delete a category from this organization. The assertions and scenarios filed under it are kept and lose only that category. Existing verdicts are kept.",
   inputSchema: { id: external_exports.uuid().describe("ID of the category to delete.") }
 };
-function deprecatedAlias(current, name, title) {
+function retired(contract, instead) {
   return {
-    ...current,
-    name,
-    title,
-    description: `Deprecated: use ${current.name}, which does the same thing. ${current.description}`
+    ...contract,
+    description: `Deprecated: current Bitfab plugins no longer list this tool. ${instead} ${contract.description}`
   };
 }
-var saveAssertionCategory = deprecatedAlias(saveCategory, "save_assertion_category", "Save Assertion Category");
-var listAssertionCategories = deprecatedAlias(listCategories, "list_assertion_categories", "List Assertion Categories");
-var getAssertionCategory = deprecatedAlias(getCategory, "get_assertion_category", "Get Assertion Category");
-var deleteAssertionCategory = deprecatedAlias(deleteCategory, "delete_assertion_category", "Delete Assertion Category");
-var getTraceLabels = deprecatedAlias(getTraceVerdicts, "get_trace_labels", "Get Trace Labels");
-var generateLabelEvidence = deprecatedAlias(generateVerdictEvidence, "generate_label_evidence", "Generate Label Evidence");
-var saveAgentLabels = deprecatedAlias(saveAgentVerdicts, "save_agent_labels", "Save Agent Labels");
-var saveHumanLabels = deprecatedAlias(saveHumanVerdicts, "save_human_labels", "Save Human Labels");
-var generateTraceAssertions = {
+var generateTraceAssertions = retired({
   name: "generate_trace_assertions",
   title: "Generate Trace Assertions",
-  description: 'Generate review-ready assertion drafts from what one original trace actually did. Call this when the user asks Bitfab to generate assertions, infer expected behavior from a trace, or turn a known root cause into regression checks. Bitfab reads the organization\'s existing categories, selects the categories supported by trace evidence, and generates assertions one category at a time. The generated assertions are saved as drafts, so they are not checked on replays until a person confirms them. Read them back with get_trace_assertions and `statuses: ["draft"]`. Generation runs on Bitfab and this call waits up to four minutes for it. If it is still running after that, the result says so, and calling again with the same traceId and without regenerate checks on it. A trace has one generation at a time, so a repeat call joins the running or finished generation instead of spending model calls again, and regenerate while one is running joins that one too. Set regenerate to true after it finishes to archive the prior generated drafts and replace them. A failed generation is returned as an error with its reason. Human-authored assertions are never replaced. Pass guidance when the user knows what the assertions should be about, most often a root cause analysis of why the trace was wrong; it narrows the evidence and produces smaller assertions. Pass categoryIds to limit generation to those categories. A replay trace id is refused because assertions belong to the original trace.',
+  description: 'Generate review-ready assertion drafts from what one original trace actually did. Call this when the user asks Bitfab to generate assertions, infer expected behavior from a trace, or turn a known root cause into regression checks. Bitfab reads the organization\'s existing categories, selects the categories supported by trace evidence, and generates assertions one category at a time. The generated assertions are saved as drafts, so they are not checked on replays until a person confirms them. Read them back with get_assertions and `statuses: ["draft"]`. Generation runs on Bitfab and this call waits up to four minutes for it. If it is still running after that, the result says so, and calling again with the same traceId and without regenerate checks on it. A trace has one generation at a time, so a repeat call joins the running or finished generation instead of spending model calls again, and regenerate while one is running joins that one too. Set regenerate to true after it finishes to archive the prior generated drafts and replace them. A failed generation is returned as an error with its reason. Human-authored assertions are never replaced. Pass guidance when the user knows what the assertions should be about, most often a root cause analysis of why the trace was wrong; it narrows the evidence and produces smaller assertions. Pass categoryIds to limit generation to those categories. A replay trace id is refused because assertions belong to the original trace.',
   inputSchema: {
     traceId: external_exports.uuid().describe("The ORIGINAL trace to generate assertions for. A replay trace id is refused, and the error names the original to retry with."),
     guidance: external_exports.string().trim().min(1).max(1e4).optional().describe("Optional assertion guidance, such as a root cause analysis of why the trace went wrong. Use it to focus generation on the smallest assertions that would catch this failure."),
     categoryIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1)).optional().describe("Optional category ids from list_categories. Limits generation to these categories. Omit to let Bitfab choose from every category in the organization. An id outside the organization fails the call before any work starts."),
     regenerate: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Set true to rerun generation and replace prior generated drafts. Omit or set false to reuse the existing generation result.")
   }
-};
-var regenerateAssertion = {
-  name: "regenerate_assertion",
-  title: "Regenerate Assertion",
-  description: "Have Bitfab write one existing assertion again, and save the new wording in place of the old. Call this when the user names one assertion that is wrong, vague, or checks the wrong thing and wants Bitfab to write it again, optionally saying how with guidance. Pass only the assertion's id: Bitfab finds the trace it belongs to, reads that trace's input, what the recorded run did, the spans the assertion's justification cites, and the trace's other assertions, then writes a new claim with its code hints and no pass or fail criteria. The assertion keeps its id, trace, category, assignee, human note, and justification. Everything else is saved as if it were a new assertion: the wording and code hints are replaced and any pass and fail criteria removed, and it is saved without code, so any code it had is dropped, along with the span it was limited to and every verdict given on the old wording. It always goes back to draft, even when it was confirmed or rejected, so it is not checked on replays until a person confirms it again, in Bitfab or with save_trace_assertions `status`. After this call returns, Bitfab decides whether code can check the new wording and writes that code, the same as for any new assertion. The response names the trace and gives the new assertion and code hints, the old wording, and what changed. To replace every generated draft on a trace, use generate_trace_assertions with regenerate. To write the new wording yourself, use save_trace_assertions. An archived assertion is refused.",
-  inputSchema: {
-    assertionId: external_exports.uuid().describe("The assertion to write again, from get_trace_assertions or list_trace_assertions. It must be an active assertion in this organization."),
-    guidance: external_exports.string().trim().min(1).max(1e4).optional().describe("Optional instruction for the new wording, such as what the current assertion gets wrong, what it should check instead, or a root cause analysis of why the trace went wrong. Omit to have Bitfab check the same behavior and write it better.")
-  }
-};
-var saveTraceAssertions = {
-  name: "save_trace_assertions",
-  title: "Save Trace Assertions",
-  description: `Record what SHOULD happen when this trace is replayed. Bitfab stores two kinds of record on a trace. A VERDICT says how a run that already happened turned out, and that is save_agent_verdicts / save_human_verdicts. An ASSERTION, which is what this tool writes, says what a correct run looks like for THIS specific input, carries no pass/fail of its own, and is checked against a later replay once a reviewer confirms it. A trace holds any number of assertions, and each verdict is recorded on one of them. Call it when the user describes the right answer for a particular case, for example "this booking should have picked the 6am flight, not the 9am". This is not a verdict on a run that already happened, which is save_agent_verdicts,. Pass \`assertion\`, stated specifically enough that a judge needs nothing else, plus optional \`codeHints\`: pointers for whoever writes code to check it, such as which span holds the answer, which the judge never reads. \`passCriteria\` / \`failCriteria\` are deprecated and still accepted. \`humanNote\` stores people-only context on the assertion; preserve and return it, but never use it to judge whether a replay passed. \`assigneeEmail\` names the member who should review it, which routes the assertion to that person without deciding anything, so it never changes the status. Pass an entry's \`id\` to edit an existing assertion, or omit it to add a new one, so two callers adding different assertions to one trace never overwrite each other. What this tool writes is saved as a draft, so nothing checks it yet; a reviewer confirms it, in Bitfab or with \`status\` on a later call here, and from then on every replay of the trace is judged against it. \`status\` decides an assertion that already exists, so deciding one is \`{ id, status }\` with nothing else: an omitted \`assertion\` keeps the current wording. It is refused on a new assertion, so the call that invents a claim is never the call that puts it into force. One decision covers the assertion and the category it is filed under, so set \`category_id\` and \`status\` in the same entry when you are deciding both; recategorizing on a later call without deciding returns it to draft, since the confirmation covered the old category. What it gates is whether replays check the assertion at all, so decide from the assertion and the spans it cites rather than from memory of having written it. Rewording an assertion, or changing its criteria, target, or category, returns it to draft unless the same call says otherwise; changing only its code hints does not. Call get_trace_assertions first to find the assertion to edit and to avoid creating a duplicate, and read them back before judging a replay, where it lists the confirmed ones by default. Pass it \`statuses: ["draft"]\` to read back drafts, including the ones you just wrote. Each assertion with new text is checked against the writing rules and rewritten when it breaks one. The rewrite is intended: it makes the assertion clear and checkable, so keep its wording, leave \`guidedRewrite\` on by default (false still turns it off when the exact text has to be kept), and read the response for what was saved and for any claim to save separately. Pass \`invariantId\` on an entry to group it under the invariant whose rule it checks; that field says how to choose. Up to ${MAX_ASSERTIONS_PER_REQUEST} per call.`,
+}, "Write assertions yourself with save_assertions.");
+var saveAssertions = {
+  name: "save_assertions",
+  title: "Save Assertions",
+  description: `Record what SHOULD happen when this trace is replayed. Bitfab stores two kinds of record on a trace. A VERDICT says how a run that already happened turned out, and that is save_verdicts. An ASSERTION, which is what this tool writes, says what a correct run looks like for THIS specific input, carries no pass/fail of its own, and is checked against a later replay once a reviewer confirms it. A trace holds any number of assertions, and each verdict is recorded on one of them. Call it when the user describes the right answer for a particular case, for example "this booking should have picked the 6am flight, not the 9am". This is not a verdict on a run that already happened, which is save_verdicts. Pass \`assertion\`, stated specifically enough that a judge needs nothing else, plus optional \`codeHints\`: pointers for whoever writes code to check it, such as which span holds the answer, which the judge never reads. \`passCriteria\` / \`failCriteria\` are deprecated and still accepted. \`humanNote\` stores people-only context on the assertion; preserve and return it, but never use it to judge whether a replay passed. \`assigneeEmail\` names the member who should review it, which routes the assertion to that person without deciding anything, so it never changes the status. Pass an entry's \`id\` to edit an existing assertion, or omit it to add a new one, so two callers adding different assertions to one trace never overwrite each other. To retire an assertion that was wrong or superseded, send \`{ id, archive: true }\` with nothing else: replays stop checking it and reads leave it out, and the verdicts recorded against it are archived with it, so reads and pass rates leave them out too. The rows are kept for audit. One unknown, already-archived, or wrong-trace id fails the call naming that id, and nothing is saved or archived. An entry with an id and no field to change is refused. What this tool writes is saved as a draft, so nothing checks it yet; a reviewer confirms it, in Bitfab or with \`status\` on a later call here, and from then on every replay of the trace is judged against it. \`status\` decides an assertion that already exists, so deciding one is \`{ id, status }\` with nothing else: an omitted \`assertion\` keeps the current wording. It is refused on a new assertion, so the call that invents a claim is never the call that puts it into force. One decision covers the assertion and the category it is filed under, so set \`category_id\` and \`status\` in the same entry when you are deciding both; recategorizing on a later call without deciding returns it to draft, since the confirmation covered the old category. What it gates is whether replays check the assertion at all, so decide from the assertion and the spans it cites rather than from memory of having written it. Rewording an assertion, or changing its criteria, target, or category, returns it to draft unless the same call says otherwise; changing only its code hints does not. Call get_assertions first to find the assertion to edit and to avoid creating a duplicate, and read them back before judging a replay, where it lists the confirmed ones by default. Pass it \`statuses: ["draft"]\` to read back drafts, including the ones you just wrote. Each assertion with new text is checked against the writing rules and rewritten when it breaks one. The rewrite is intended: it makes the assertion clear and checkable, so keep its wording, leave \`guidedRewrite\` on by default (false still turns it off when the exact text has to be kept), and read the response for what was saved and for any claim to save separately. Pass \`invariantId\` on an entry to group it under the invariant whose rule it checks; that field says how to choose. Up to ${MAX_ASSERTIONS_PER_REQUEST} per call.`,
   inputSchema: {
     traceId: external_exports.uuid().describe("The ORIGINAL trace to attach assertions to. A replay trace id is refused, and the error names the original to retry with, because a replay reads its original's assertions automatically."),
     assertions: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.object({
-      id: external_exports.uuid().optional().describe("Id of an existing assertion to edit, from a previous save or from get_trace_assertions. Omit to add a new one."),
+      id: external_exports.uuid().optional().describe("Id of an existing assertion to edit or archive, from a previous save or from get_assertions. Omit to add a new one."),
+      archive: external_exports.boolean().optional().describe("Pass true with id, and no other field, to archive this assertion. To reword one instead, send its id with the new assertion."),
       category_id: external_exports.uuid().nullish().describe("Category ID from save_category or list_categories. Omit on an edit to preserve the category. Pass null to remove it."),
       category_assertion_id: external_exports.uuid().nullish().describe("Deprecated: the old name for category_id. Ignored when category_id is also sent."),
       assertion: external_exports.string().min(1).optional().describe("The single thing that must hold, in one sentence, stated so a reader who has never seen this trace could check it, e.g. 'The itinerary returned lands before 9am local time'. One claim per assertion: if you are about to write 'and', write two assertions instead, so each can pass or fail on its own. The replay gets this trace's input and world unchanged, so state the answer they settle, with its real names, dates, times, and amounts, never a condition such as 'if the meeting is booked' and never a pointer such as 'the times the user approved'. Never pin a value the recorded run chose where other choices are also correct, such as which of several open slots it offered or the channel it replied on; state the range or set instead. Answer the latest input, not the thread history. Required when adding an assertion. Omit on an edit to preserve the current wording, which is what a call that only records a status wants."),
@@ -42726,41 +42829,43 @@ var saveTraceAssertions = {
       categoryJustification: justificationShape.nullish().describe("Why `category_id` is the right category for this assertion, cited span by span. Omit on an edit to preserve it, or pass null to remove it. Changing the category clears it, since it justified the old one. Cite spans on this trace only."),
       status: optionalAssertionStatus(),
       assigneeEmail: external_exports.email().max(MAX_ASSIGNEE_EMAIL_LENGTH).nullish().describe("Email of the organization member who should review this assertion, which routes it into their queue in Bitfab. Assigning decides nothing, so it leaves the status alone. The email must belong to a member of this organization, or the call fails naming it. Omit on an edit to preserve the current assignee, and pass null to leave it to nobody."),
-      invariantId: external_exports.uuid().nullish().describe("The invariant this assertion checks, from list_invariants, which groups it with the assertions on other traces that check the same rule. Group an assertion under an invariant when it is that rule applied to this trace: the trace's scenario is a situation the invariant covers, and the assertion states what the rule requires here with this run's own names, dates, and values, so a run that fails it has broken the rule. Sharing a topic, a tool, or a span is not enough: an assertion that the reply is in Spanish does not go under an invariant about never promising an unissued refund, even when both are about the same reply. An assertion goes under at most one invariant. One that seems to fit two either holds two claims, so split it, or the invariants overlap, so pick the one whose rule it checks most directly. Omit it on a new assertion when no invariant states its rule, or when you have not looked. In organizations where Bitfab groups new assertions itself, it then finds the invariant whose rule the assertion checks, or saves a new one when none states it, and the response gives that invariant's id and text and says whether it is new, so check it is the rule you meant. When it is still being assigned, read it back with get_trace_assertions. Elsewhere the assertion stays ungrouped, so when assertions on several traces check the same rule, save the rule with save_invariant and group them under it. An invariant you pass is kept as given, and null leaves a new assertion ungrouped. The invariant must be about this trace's trace function. Grouping changes neither the wording nor the status. Omit on an edit to keep the current invariant, and pass null to ungroup it.")
+      invariantId: external_exports.uuid().nullish().describe("The invariant this assertion checks, from list_invariants, which groups it with the assertions on other traces that check the same rule. Group an assertion under an invariant when it is that rule applied to this trace: the trace's scenario is a situation the invariant covers, and the assertion states what the rule requires here with this run's own names, dates, and values, so a run that fails it has broken the rule. Sharing a topic, a tool, or a span is not enough: an assertion that the reply is in Spanish does not go under an invariant about never promising an unissued refund, even when both are about the same reply. An assertion goes under at most one invariant. One that seems to fit two either holds two claims, so split it, or the invariants overlap, so pick the one whose rule it checks most directly. Omit it on a new assertion when no invariant states its rule, or when you have not looked. In organizations where Bitfab groups new assertions itself, it then finds the invariant whose rule the assertion checks, or saves a new one when none states it, and the response gives that invariant's id and text and says whether it is new, so check it is the rule you meant. When it is still being assigned, read it back with get_assertions. Elsewhere the assertion stays ungrouped, so when assertions on several traces check the same rule, save the rule with save_invariant and group them under it. An invariant you pass is kept as given, and null leaves a new assertion ungrouped. The invariant must be about this trace's trace function. Grouping changes neither the wording nor the status. Omit on an edit to keep the current invariant, and pass null to ungroup it.")
     })).min(1).max(MAX_ASSERTIONS_PER_REQUEST)).describe(`One entry per assertion (1-${MAX_ASSERTIONS_PER_REQUEST})`),
-    guidedRewrite: external_exports.boolean().optional().describe('Check each assertion that carries new text against this trace, and rewrite one that breaks the writing rules (two claims in one, a condition, a value pointed at instead of stated, an id from the recorded run, a word with no clear pass line). Defaults to true. The check runs on Bitfab after the save, usually in under a minute, and this call returns without waiting for it, listing each checked assertion as still being checked. A rewritten assertion replaces what you sent in place, and its wording is the one to keep: the rewrite is what makes an assertion clear and checkable, so take it as the better wording, not as a change to flag or a reason to leave the assertion unconfirmed. Read it back with get_trace_assertions and statuses ["draft"] right after the save: that call waits up to 45 seconds for the check, then shows the wording Bitfab chose, what you sent, what the rewrite improved, and, when what you sent bundled more than one claim, each other claim as ready-to-send text to save as its own assertion. Leave it on by default. You can still pass false when the exact text has to be kept, such as wording a person dictated word for word.')
+    guidedRewrite: external_exports.boolean().optional().describe('Check each assertion that carries new text against this trace, and rewrite one that breaks the writing rules (two claims in one, a condition, a value pointed at instead of stated, an id from the recorded run, a word with no clear pass line). Defaults to true. The check runs on Bitfab after the save, usually in under a minute, and this call returns without waiting for it, listing each checked assertion as still being checked. A rewritten assertion replaces what you sent in place, and its wording is the one to keep: the rewrite is what makes an assertion clear and checkable, so take it as the better wording, not as a change to flag or a reason to leave the assertion unconfirmed. Read it back with get_assertions and statuses ["draft"] right after the save: that call waits up to 45 seconds for the check, then shows the wording Bitfab chose, what you sent, what the rewrite improved, and, when what you sent bundled more than one claim, each other claim as ready-to-send text to save as its own assertion. Leave it on by default. You can still pass false when the exact text has to be kept, such as wording a person dictated word for word.')
   }
 };
-var getTraceAssertions = {
-  name: "get_trace_assertions",
-  title: "Get Trace Assertions",
-  description: `Read what SHOULD happen when one or more traces are replayed: each trace's assertions, their status, their code hints, any pass/fail criteria an older assertion still carries, people-only human note, who is assigned to review each one, and what part of the evaluated trace each one checks. By default only assertions a person has confirmed are returned, because only those are checked on a replay; a trace whose assertions are all still drafts reads the same as one with none. Pass \`statuses\` to read other statuses: \`["draft"]\` for the draft assertions, including the ones generate_trace_assertions saved, so a batch of them can be reviewed and then decided with save_trace_assertions \`status\`; add \`"rejected"\` to see the ones turned down. Judge a replay only against the confirmed ones. To find assertions without knowing which traces carry them, such as every draft on a function, use list_trace_assertions. When an assertion it is about to return is still being checked against the writing rules after a save, this call waits up to 45 seconds for the check, then returns the rewritten text and what the rewrite improved. The rewritten text is the wording Bitfab chose and the one to keep, not a difference to review or report as a problem; one still being checked after that is listed as such, so call again for its result. Each trace also reports its assertion generation, if one ran: running, completed with how many drafts it saved for review, or failed with the reason. Categorized assertions include category_id and the category's id, title, and description. A human note is returned so it can be read and edited, but it is never assessment evidence, and neither are code hints, which only say where to look: judge only from the assertion, any pass/fail criteria it carries, and evaluated trace. Call this before judging a replay so the verdict is measured against what the user actually asked for rather than a guess, and before save_trace_assertions to find the assertion to edit or to avoid creating a duplicate. No span content is loaded, so one call accepts up to ${GET_TRACE_ASSERTIONS_MAX_IDS} ids. Accepts original trace ids and replay trace ids alike: a replay with no assertions of its own reads its original's, and the response says which original they came from. An assertion whose target cannot be found on the trace being evaluated is errored, never passed, so record it with save_agent_verdicts \`skip\` rather than a FAIL.`,
+var getAssertions = {
+  name: "get_assertions",
+  title: "Get Assertions",
+  description: `Read what SHOULD happen when one or more traces are replayed: each trace's assertions, their status, their code hints, any pass/fail criteria an older assertion still carries, people-only human note, who is assigned to review each one, and what part of the evaluated trace each one checks. By default only assertions a person has confirmed are returned, because only those are checked on a replay; a trace whose assertions are all still drafts reads the same as one with none. Pass \`statuses\` to read other statuses: \`["draft"]\` for the draft assertions, including the ones Bitfab drafted, so a batch of them can be reviewed and then decided with save_assertions \`status\`; add \`"rejected"\` to see the ones turned down. Judge a replay only against the confirmed ones. To find assertions without knowing which traces carry them, such as every draft on a function, use list_assertions. When an assertion it is about to return is still being checked against the writing rules after a save, this call waits up to 45 seconds for the check, then returns the rewritten text and what the rewrite improved. The rewritten text is the wording Bitfab chose and the one to keep, not a difference to review or report as a problem; one still being checked after that is listed as such, so call again for its result. Each trace also reports its assertion generation, if one ran: running, completed with how many drafts it saved for review, or failed with the reason. Categorized assertions include category_id and the category's id, title, and description. A human note is returned so it can be read and edited, but it is never assessment evidence, and neither are code hints, which only say where to look: judge only from the assertion, any pass/fail criteria it carries, and evaluated trace. Call this before judging a replay so the verdict is measured against what the user actually asked for rather than a guess, and before save_assertions to find the assertion to edit or to avoid creating a duplicate. No span content is loaded, so one call accepts up to ${GET_TRACE_ASSERTIONS_MAX_IDS} ids. Accepts original trace ids and replay trace ids alike: a replay with no assertions of its own reads its original's, and the response says which original they came from. An assertion whose target cannot be found on the trace being evaluated is errored, never passed, so record it with save_verdicts \`skip\` rather than a FAIL.`,
   inputSchema: {
     traceIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(GET_TRACE_ASSERTIONS_MAX_IDS)).describe(`Original trace IDs to read assertions for (1-${GET_TRACE_ASSERTIONS_MAX_IDS})`),
     statuses: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.enum(["draft", "confirmed", "rejected"])).min(1).max(3)).optional().describe('Statuses to include: "confirmed" (checked on every replay), "draft" (not reviewed yet, including generated assertions), "rejected" (turned down, never checked). Defaults to ["confirmed"], which is what a replay is judged against. Pass ["draft"] to review drafts, or all three to see everything.')
   }
 };
-var listTraceAssertions = {
-  name: "list_trace_assertions",
-  title: "List Trace Assertions",
-  description: `Find assertions across traces by status, without knowing which traces carry them: for example every draft assertion on one traced function, which is the review queue. Each result names the trace it belongs to and carries the same fields get_trace_assertions returns, including its \`[ID: ...]\`, criteria, category, assignee, and status. Newest first, one page at a time; pass the cursor a page returns to read the next. The cursor holds its place, so confirming or rejecting the assertions on a page with save_trace_assertions \`status\` before reading the next page never skips any. The first page also reports how many assertions have each status under the same filters. Only an assertion a person has confirmed is checked on a replay, so never score a replay against a draft or rejected one listed here. To read the assertions of traces you already have, use get_trace_assertions.`,
+var listAssertions = {
+  name: "list_assertions",
+  title: "List Assertions",
+  description: `Find assertions across traces by status, without knowing which traces carry them: for example every draft assertion on one traced function, which is the review queue, or with \`dirty: true\` every assertion whose scenario or invariant changed after it was written, which is the list to look at again. Each result names the trace it belongs to and carries the same fields get_assertions returns, including its \`[ID: ...]\`, criteria, category, assignee, and status. Newest first, one page at a time; pass the cursor a page returns to read the next. The cursor holds its place, so confirming or rejecting the assertions on a page with save_assertions \`status\` before reading the next page never skips any. The first page also reports how many assertions have each status under the same filters. Only an assertion a person has confirmed is checked on a replay, so never score a replay against a draft or rejected one listed here. To read the assertions of traces you already have, use get_assertions.`,
   inputSchema: {
     statuses: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.enum(["draft", "confirmed", "rejected"])).min(1).max(3)).describe('Statuses to list: "draft" (not reviewed yet, including generated assertions), "confirmed" (checked on every replay), "rejected" (turned down, never checked). Pass ["draft"] for the review queue.'),
     traceFunctionKey: external_exports.string().min(1).optional().describe("Only assertions on traces of this traced function, from list_trace_functions. Omit to list across the whole organization."),
     categoryId: external_exports.union([external_exports.literal("unfiled"), external_exports.uuid()]).optional().describe('Only assertions filed under this category, from list_categories, or "unfiled" for assertions with no category. Omit for every category.'),
+    invariantId: external_exports.uuid().optional().describe("Only assertions grouped under this invariant, from list_invariants or the Invariant line get_assertions prints. An archived invariant's id works too, so the assertions it left behind can still be read. Omit for every assertion, grouped or not."),
+    dirty: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("true lists only assertions whose scenario or invariant changed after they were written, which Bitfab marks and does not rewrite. false lists only the ones with no such change. Omit for both."),
     limit: external_exports.preprocess(parseJsonString, external_exports.number().int().min(1).max(100)).optional().describe("Max assertions to return (default 25, max 100)"),
     cursor: external_exports.string().min(1).optional().describe("Opaque cursor from the previous page; reuse the same filters")
   }
 };
-var archiveTraceAssertions = {
+var archiveTraceAssertions = retired({
   name: "archive_trace_assertions",
   title: "Archive Trace Assertions",
-  description: `Retire assertions on a trace so later replays stop checking them. Non-destructive: the row is hidden from get_trace_assertions and from replay judging but kept for audit, and verdicts already recorded against it stay. Use it for an assertion that was wrong or superseded; to reword one instead, pass its id back to save_trace_assertions, which edits in place. Pass the ids get_trace_assertions prints as \`[ID: ...]\`. All-or-nothing: one unknown, already-archived, or wrong-trace id fails the call naming that id and archives nothing, so re-read and retry with the active ids. Up to ${MAX_ASSERTIONS_PER_REQUEST} per call.`,
+  description: `Retire assertions on a trace so later replays stop checking them. Non-destructive: the row is hidden from get_assertions and from replay judging but kept for audit, and verdicts already recorded against it stay. Use it for an assertion that was wrong or superseded; to reword one instead, pass its id back to save_assertions, which edits in place. Pass the ids get_assertions prints as \`[ID: ...]\`. All-or-nothing: one unknown, already-archived, or wrong-trace id fails the call naming that id and archives nothing, so re-read and retry with the active ids. Up to ${MAX_ASSERTIONS_PER_REQUEST} per call.`,
   inputSchema: {
     traceId: external_exports.uuid().describe("The trace the assertions are attached to. This is the ORIGINAL trace they were written on, not a replay that inherited them."),
-    assertionIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(MAX_ASSERTIONS_PER_REQUEST)).describe(`Ids of the assertions to archive (1-${MAX_ASSERTIONS_PER_REQUEST}), from get_trace_assertions`)
+    assertionIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(MAX_ASSERTIONS_PER_REQUEST)).describe(`Ids of the assertions to archive (1-${MAX_ASSERTIONS_PER_REQUEST}), from get_assertions`)
   }
-};
+}, "Use save_assertions with `{ id, archive: true }` on each entry, which does the same thing.");
 var saveProperty = {
   name: "save_property",
   title: "Save Property",
@@ -42804,7 +42909,7 @@ var saveTracePropertyValues = {
 var saveGrader = {
   name: "save_grader",
   title: "Save Grader",
-  description: 'Edit an existing grader: rename it, rewrite its criteria, switch its judge model, archive it, or restore it. Graders are deprecated and new ones can no longer be created; when the user wants a new check, write assertions with save_trace_assertions instead. Pass graderId (from list_graders) plus only the fields to change. Set status to "archived" to retire a grader; any later save that omits status (or sets "active") restores it. Pass an empty string for passCriteria/failCriteria to clear them. After a successful update, present the returned grader definition to the user, including its evaluation focus and any pass/fail criteria; do not respond with only a generic success confirmation. External graders (ones Bitfab never runs) take no model.',
+  description: 'Edit an existing grader: rename it, rewrite its criteria, switch its judge model, archive it, or restore it. Graders are deprecated and new ones can no longer be created; when the user wants a new check, write assertions with save_assertions instead. Pass graderId (from list_graders) plus only the fields to change. Set status to "archived" to retire a grader; any later save that omits status (or sets "active") restores it. Pass an empty string for passCriteria/failCriteria to clear them. After a successful update, present the returned grader definition to the user, including its evaluation focus and any pass/fail criteria; do not respond with only a generic success confirmation. External graders (ones Bitfab never runs) take no model.',
   inputSchema: {
     graderId: external_exports.uuid().describe("Id of the grader to edit, from list_graders."),
     name: external_exports.string().min(1).optional().describe("New name, unique per trace function (e.g. 'No fabricated order ids'). Pass only to rename."),
@@ -43065,14 +43170,12 @@ var graderVerdictEntryShape = external_exports.object({
 var saveGraderVerdicts = {
   name: "save_grader_verdicts",
   title: "Save Grader Verdicts",
-  description: `Record verdicts for EXTERNAL graders: existing graders Bitfab never runs because the user evaluates traces somewhere else (their own eval harness, CI, a review queue). Each entry is one grader's pass/fail on one trace, written as that grader's own verdict, so it shows up everywhere Bitfab-run grader verdicts do: get_grader_verdicts, dataset and experiment pass rates, and the trace's grader panel. Saving again for the same grader and trace replaces the earlier verdict. Rejects every grader that is not external: Bitfab runs its own graders, and a person's verdict on a trace belongs in save_human_verdicts. Up to ${SAVE_GRADER_VERDICTS_MAX_ENTRIES} entries per call; the whole call is rejected if any entry is invalid. The old \`labels\` array, with \`label\` (true or false) on each entry, is still accepted.`,
+  description: `Record verdicts for EXTERNAL graders: existing graders Bitfab never runs because the user evaluates traces somewhere else (their own eval harness, CI, a review queue). Each entry is one grader's pass/fail on one trace, written as that grader's own verdict, so it shows up everywhere Bitfab-run grader verdicts do: get_grader_verdicts, dataset and experiment pass rates, and the trace's grader panel. Saving again for the same grader and trace replaces the earlier verdict. Rejects every grader that is not external: Bitfab runs its own graders, and a person's verdict on a trace belongs in save_verdicts with source "human". Up to ${SAVE_GRADER_VERDICTS_MAX_ENTRIES} entries per call; the whole call is rejected if any entry is invalid. The old \`labels\` array, with \`label\` (true or false) on each entry, is still accepted.`,
   inputSchema: {
     verdicts: external_exports.preprocess(parseJsonString, external_exports.array(graderVerdictEntryShape).min(1).max(SAVE_GRADER_VERDICTS_MAX_ENTRIES)).optional().describe(`One entry per grader per trace (1-${SAVE_GRADER_VERDICTS_MAX_ENTRIES}). Required unless the deprecated labels is sent.`),
     labels: external_exports.preprocess(parseJsonString, external_exports.array(graderVerdictEntryShape).min(1).max(SAVE_GRADER_VERDICTS_MAX_ENTRIES)).optional().meta({ deprecated: true }).describe("Deprecated: the old name for verdicts. Refused when verdicts is also sent.")
   }
 };
-var getGraderLabels = deprecatedAlias(getGraderVerdicts, "get_grader_labels", "Get Grader Labels");
-var saveGraderLabels = deprecatedAlias(saveGraderVerdicts, "save_grader_labels", "Save Grader Labels");
 var getSimPlan = {
   name: "get_sim_plan",
   title: "Get Sim Plan",
@@ -43103,24 +43206,28 @@ var getScenarioTemplate = {
     traceFunctionKey: scenarioTemplateFunctionKey
   }
 };
+var SCENARIO_TEMPLATE_GENERATION = "It starts from the current version, follows the note when one is given, checks its work on a sample of the function's scenarios, and saves a new version in one to three minutes. Returns right away; call get_scenario_template to see the result. A newer request replaces one still running.";
+var scenarioTemplateNote = external_exports.string().trim().max(2e3).optional().describe("What Bitfab's template agent should change, in plain words (for example, show the messages the agent sent before its actions). Omit to rewrite the template from the function's scenarios.");
 var saveScenarioTemplate = {
   name: "save_scenario_template",
   title: "Save Scenario Template",
-  description: "Save an edited scenario template for one trace function as its new version, shown on the scenario page right away. The source is the whole template, a React component as get_scenario_template returns it. It is compiled and rendered on a sample of the function's scenarios first; if it does not compile or a scenario does not render, nothing is saved and the errors come back to fix. Saving replaces any generation that is running. Call it when the user wants to change how their scenarios are shown and you have made the change yourself; call generate_scenario_template instead to have Bitfab's agent make it.",
+  description: `Save a new version of one trace function's scenario template, shown on the scenario page. Call it when the user wants to change how their scenarios are shown. When you have made the change yourself, send source: the whole template, a React component as get_scenario_template returns it. It is compiled and rendered on a sample of the function's scenarios first; if it does not compile or a scenario does not render, nothing is saved and the errors come back to fix. Saving replaces any generation that is running. To have Bitfab's template agent make the change instead, send generate: true in place of source, with an optional note. ${SCENARIO_TEMPLATE_GENERATION}`,
   inputSchema: {
     traceFunctionKey: scenarioTemplateFunctionKey,
-    source: external_exports.string().min(1).max(2e5).describe("The whole template source: one React component, the default export.")
+    source: external_exports.string().min(1).max(2e5).optional().describe("The whole template source: one React component, the default export. Send this or generate: true, not both."),
+    generate: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Pass true, without source, to have Bitfab's template agent write the new version."),
+    note: scenarioTemplateNote
   }
 };
-var generateScenarioTemplate = {
+var generateScenarioTemplate = retired({
   name: "generate_scenario_template",
   title: "Generate Scenario Template",
-  description: "Have Bitfab's template agent write a new version of one trace function's scenario template. It starts from the current version, follows the note when one is given, checks its work on a sample of the function's scenarios, and saves a new version in one to three minutes. Returns right away; call get_scenario_template to see the result. A newer request replaces one still running.",
+  description: `Have Bitfab's template agent write a new version of one trace function's scenario template. ${SCENARIO_TEMPLATE_GENERATION}`,
   inputSchema: {
     traceFunctionKey: scenarioTemplateFunctionKey,
-    note: external_exports.string().trim().max(2e3).optional().describe("What to change, in plain words (for example, show the messages the agent sent before its actions). Omit to rewrite the template from the function's scenarios.")
+    note: scenarioTemplateNote
   }
-};
+}, "Use save_scenario_template with generate: true, which does the same thing.");
 var scenarioTargetSchema = {
   traceId: external_exports.uuid().optional().describe("ID of a trace whose scenario to use. Send this or scenarioId, not both."),
   scenarioId: external_exports.uuid().optional().describe("ID of the scenario, as get_scenario prints it. Send this or traceId, not both.")
@@ -43128,9 +43235,10 @@ var scenarioTargetSchema = {
 var listScenarios = {
   name: "list_scenarios",
   title: "List Scenarios",
-  description: `List scenarios, newest first, with each one's id, name, trace function, and review status: needs updating (a person flagged the scenario itself as wrong or incomplete, for example missing history or records), updated (the flag was resolved and waits for the person to check the fix), needs label, drafting (assertions are being drafted from the label), drafting failed, no assertions (the draft found nothing checkable), needs review (draft assertions wait for review), done, or waiting on data (the organization has a scenario callback and it has not filled the scenario's data yet, so the scenario stays out of the inbox until the data arrives or a person labels it anyway). A scenario that needs updating is printed with its note. Pass queue "needs_updating" to find the scenarios people flagged for fixing, then read each with get_scenario and fix it with save_scenario, sending needsUpdatingResolution to say what you changed. That puts it back in the person's inbox, under needs review, to check. Returns a cursor when more remain.`,
+  description: `List scenarios, newest first, with each one's id, name, trace function, and review status: needs updating (a person flagged the scenario itself as wrong or incomplete, for example missing history or records), updated (the flag was resolved and waits for the person to check the fix), needs label, drafting (assertions are being drafted from the label), drafting failed, no assertions (the draft found nothing checkable), needs review (draft assertions wait for review), done, or waiting on data (the organization has a scenario callback and it has not filled the scenario's data yet, so the scenario stays out of the inbox until the data arrives or a person labels it anyway). A scenario that needs updating is printed with its note. Pass queue "needs_updating" to find the scenarios people flagged for fixing, then read each with get_scenario and fix it with save_scenario, sending needsUpdatingResolution to say what you changed. That puts it back in the person's inbox, under needs review, to check. Pass invariantId to list only the scenarios one invariant applies to. Returns a cursor when more remain.`,
   inputSchema: {
     traceFunctionKey: external_exports.string().min(1).optional().describe("Key of the trace function whose scenarios to list. Leave it out to list every trace function's."),
+    invariantId: external_exports.uuid().optional().describe("Only the scenarios this invariant applies to, from list_invariants: the ones Bitfab matched it to and the ones whose own assertions are grouped under it."),
     queue: external_exports.enum(["inbox", "needs_label", "needs_review", "needs_updating", "done"]).optional().describe("inbox: waiting on a person, everything in needs_label and needs_review. needs_label: needs a label, or its draft failed and the label needs sending again. needs_review: drafting, draft assertions waiting for review, a draft that found nothing to check, or a resolved update waiting to be checked. needs_updating: a person flagged the scenario itself with a note. done: every assertion reviewed, or accepted with none. Scenarios waiting on data are in no queue. Leave it out to list all."),
     cursor: external_exports.string().min(1).optional().describe("The cursor a previous call returned, to read the next page."),
     limit: external_exports.number().int().min(1).max(100).optional().describe("How many scenarios to return, up to 100. Defaults to 25.")
@@ -43142,13 +43250,32 @@ var getScenario = {
   description: "Read one scenario, found by its id or by a trace it was built from: the situation the trace function's run was in, as the trigger that started the run and the data available when it arrived, with a name and a description. The trigger and data describe the situation, and the description also says what is supposed to happen; what the run did is in the trace. Returns the creation status (empty until something starts building it, generating while Bitfab builds it or waits for the scenario callback to save it, created once built, or error with the reason), the review status, the note saying what needs updating when a person flagged the scenario (and the resolution once one was sent), then the trigger and data summaries, then the actual outcome when one was saved (what the run actually did: one example, not what it should have done), then the name, description, trigger, data, and actualOutcome as JSON in exactly the shape save_scenario accepts, including the categories it is filed under. When the organization has a scenario callback, it also says how the callback last went for this scenario and when: waiting to run, filled the scenario, answered with nothing to add, accepted the request to fill it later, skipped, or failed, with the reason for a skip or failure. A scenario not generated yet has no trigger or data of its own: it is returned with its review status, its categories, and the assertions on the trace it was made from, whose input and output stand in for its trigger and data. data.sources, when saved, says where the records came from and, for each kind of data, whether it was read in full, as of the run or as of capture, with columns the capture predates, or not captured at all. Call it before save_scenario so an edit starts from what is saved.",
   inputSchema: scenarioTargetSchema
 };
+var MAX_SEED_SCENARIOS = 50;
+var seededScenarios = external_exports.preprocess(parseJsonString, external_exports.array(external_exports.object({
+  description: external_exports.string().trim().min(1).describe("The situation and what is supposed to happen, in a sentence or two."),
+  name: external_exports.string().trim().min(1).optional().describe("A short title. Left out, it is the description's first line."),
+  input: external_exports.unknown().optional().describe("The arguments the function is called with, as save_scenario takes them. Leave it out to set it later."),
+  inputMeta: external_exports.unknown().optional().describe("Only with input, as save_scenario takes it."),
+  sandboxes: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("Starting states of the scenario's sandboxes, keyed by sandbox name."),
+  trigger: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("The trigger, in the shape get_scenario returns."),
+  data: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("The data, in the shape get_scenario returns, without records."),
+  categoryIds: external_exports.array(external_exports.uuid()).optional().describe("Categories to file the scenario under.")
+})).min(1).max(MAX_SEED_SCENARIOS));
+var SCENARIO_BUILD_FROM_TRACE = "The scenario's creation status becomes generating, and the answer names the scenario and its creation status. Read it later with get_scenario, which shows the creation status until the scenario is created or building it failed. Asking again while it is generating starts nothing more, and asking for one whose build failed starts it over. Bitfab builds the trigger itself for a noah-agent-turn trace, and the organization's scenario callback, when one is set up, fills in the rest for any trace. When Bitfab's scenario agent is turned on for the organization, Bitfab builds the whole scenario itself for any other trace with no callback, reading the trace and checking every quote against it. A trace that already has a scenario is left as it is and answers with that scenario's id, unless regenerate is true. Add force to regenerate when the scenario callback is still working on the scenario, for example after it answered 202 and its data never came. A replay, a trace outside this organization, or a trace Bitfab cannot build a scenario for (not noah-agent-turn, no scenario callback, and the scenario agent not turned on) is refused. Adding traces to a dataset links each one to an empty scenario, and starts this same build for each only when the organization has a scenario callback or the scenario agent turned on.";
+var scenarioBuildOptions = {
+  regenerate: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("When Bitfab builds a trace's scenario, set true to build one that already exists again: its name, description, trigger, data, and actual outcome are cleared, Bitfab builds the trigger again for a noah-agent-turn trace, and the organization's scenario callback, when one is set up, is asked again. Its categories, review status, labels, and assertions are kept. Asking while it is generating, or while the scenario callback is still working on it, starts nothing more unless force is true. Omit or set false to leave an existing scenario as it is."),
+  force: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Set true together with regenerate to start over even while the scenario is generating or the scenario callback is still working on it (it is waiting for the callback, or the callback answered 202 less than a day ago). The scenario is cleared and the callback is asked again. Refused without regenerate.")
+};
 var saveScenario = {
   name: "save_scenario",
   title: "Save Scenario",
-  description: "Create or update one scenario. Before writing a name, description, trigger, data, records, or actual outcome, read https://docs.bitfab.ai/primitives/building-scenarios.md: it says what belongs in each part and what never does, with examples to copy. To create a scenario, or to replace its records, send traceId with records or recordsPath: the records your own system holds that relate to that trace's run, as of the run. Create the scenario first by sending traceId with records as an empty list: Bitfab builds only the trigger from the trace (so far only for traces of Noah's noah-agent-turn function), and the data starts empty, with no records. For a trace of any other function, create the scenario by sending traceId with trigger, data, or both, in the shape get_scenario returns; the part not sent starts empty and can be sent later. A scenario that holds only categories is filled in the same way. The data holds only what you send afterwards: the trace shows what happened in the run, not all the data your system held when it ran. Check that the returned trigger is not empty before sending records. Records that are not empty are refused for a trace with no scenario yet, and for a scenario whose trigger is empty. Bitfab looks for each record's quote, and failing that its text, in the inputs and outputs of the trace's spans. A record found in a span cites that span and can back an assertion; a record found in no span is kept as context the run never saw. A trace that is a replay is refused, because a scenario belongs on the original. Send sources beside records to say where the records came from and how much of each kind of data was read; recordsPath forwards the file's sources on its own. records and recordsPath replace the saved records and sources whole (records with no sources clear the saved sources), need traceId rather than scenarioId, and cannot be sent with any field other than sources. To edit a scenario that already exists, find it by its id or by a trace it was built from and send name, description, trigger, data, or appendData, for example to add history the run had available, record data it was missing, or correct the trigger. name, description, trigger, and data each replace the saved value whole, and fields left out are kept. To record what the run actually did, send actualOutcome, read from the trace: its final output for the summary and the tool calls that ran for the actions. It is shown below the trigger as one example of how the run handled the situation, never as what it should have done, and it is not evidence for assertions. Bitfab does not fill it. Send null to clear it. To say the scenario itself needs fixing, send needsUpdatingNote with what is wrong. Once a scenario flagged that way is fixed, send needsUpdatingResolution saying what you changed, in the same call as the fix: the note and the resolution are kept, and the scenario goes back to the person's inbox, under needs review, to check the fix. To file the scenario under categories, send categoryIds with every category it belongs to; a scenario can be in any number. To add to the data without resending it, use appendData instead of data: its history entries go after the saved ones and its missing items after the saved missing items, in one step that cannot lose another caller's append made at the same time. Send data or appendData, not both. trigger, data, and appendData entries must keep the shape get_scenario returns. A history entry's source names the span its text came from, on any trace linked to the scenario (a trace that finds it by traceId is one); set it to null or leave it out when the text is not in such a trace, and the entry still counts as data the run had but cannot be cited as evidence when the scenario is turned into assertions. A source naming a span on any other trace is refused. The trigger and data summaries are rebuilt from what is saved. To set the world of a scenario with no trace, send its scenarioId with input (and inputMeta, sdkLanguage), sandboxes, or both: input is what the function is called with when the scenario is replayed, and sandboxes are the starting states of its sandboxes, merged by name. A scenario built from a trace takes its inputs from that trace, so input is refused for it. New scenarios with no trace are made with seed_scenarios; sending traceFunctionKey here still seeds one, with description and optionally name, input, inputMeta, sdkLanguage, sandboxes, trigger, data (without records), and categoryIds. A seeded scenario cannot be labeled until it has been replayed, since its assertions go on the trace of its first replay. Any other edit to a trace with no scenario, or to a scenario id that does not exist, is refused. Returns the saved scenario.",
+  description: `Create or update scenarios, or have Bitfab build one. Before writing a name, description, trigger, data, records, or actual outcome, read https://docs.bitfab.ai/primitives/building-scenarios.md: it says what belongs in each part and what never does, with examples to copy. To replace a scenario's records, send its scenarioId with records or recordsPath: the records your own system holds that relate to its run, as of the run. Bitfab looks for each record in the spans of the trace the scenario was built from. A trace that has no scenario yet takes traceId in place of scenarioId. Create the scenario first by sending traceId with records as an empty list: Bitfab builds only the trigger from the trace (so far only for traces of Noah's noah-agent-turn function), and the data starts empty, with no records. For a trace of any other function, create the scenario by sending traceId with trigger, data, or both, in the shape get_scenario returns; the part not sent starts empty and can be sent later. A scenario that holds only categories is filled in the same way. The data holds only what you send afterwards: the trace shows what happened in the run, not all the data your system held when it ran. Check that the returned trigger is not empty before sending records. Records that are not empty are refused for a trace with no scenario yet, and for a scenario whose trigger is empty. Bitfab looks for each record's quote, and failing that its text, in the inputs and outputs of the trace's spans. A record found in a span cites that span and can back an assertion; a record found in no span is kept as context the run never saw. A trace that is a replay is refused, because a scenario belongs on the original. Send sources beside records to say where the records came from and how much of each kind of data was read; recordsPath forwards the file's sources on its own. records and recordsPath replace the saved records and sources whole (records with no sources clear the saved sources), take the scenario's scenarioId or the traceId it was built from, never both, and cannot be sent with any field other than sources. To edit a scenario that already exists, find it by its id or by a trace it was built from and send name, description, trigger, data, or appendData, for example to add history the run had available, record data it was missing, or correct the trigger. name, description, trigger, and data each replace the saved value whole, and fields left out are kept. To record what the run actually did, send actualOutcome, read from the trace: its final output for the summary and the tool calls that ran for the actions. It is shown below the trigger as one example of how the run handled the situation, never as what it should have done, and it is not evidence for assertions. Bitfab does not fill it. Send null to clear it. To say the scenario itself needs fixing, send needsUpdatingNote with what is wrong. Once a scenario flagged that way is fixed, send needsUpdatingResolution saying what you changed, in the same call as the fix: the note and the resolution are kept, and the scenario goes back to the person's inbox, under needs review, to check the fix. To file the scenario under categories, send categoryIds with every category it belongs to; a scenario can be in any number. To add to the data without resending it, use appendData instead of data: its history entries go after the saved ones and its missing items after the saved missing items, in one step that cannot lose another caller's append made at the same time. Send data or appendData, not both. trigger, data, and appendData entries must keep the shape get_scenario returns. A history entry's source names the span its text came from, on any trace linked to the scenario (a trace that finds it by traceId is one); set it to null or leave it out when the text is not in such a trace, and the entry still counts as data the run had but cannot be cited as evidence when the scenario is turned into assertions. A source naming a span on any other trace is refused. The trigger and data summaries are rebuilt from what is saved. To set the world of a scenario with no trace, send its scenarioId with input (and inputMeta, sdkLanguage), sandboxes, or both: input is what the function is called with when the scenario is replayed, and sandboxes are the starting states of its sandboxes, merged by name. A scenario built from a trace takes its inputs from that trace, so input is refused for it. To create scenarios that have no trace yet, for cases no run has shown, send traceFunctionKey with scenarios: one to ${MAX_SEED_SCENARIOS}, each a description and optionally name, input, inputMeta, sandboxes, trigger, data (without records), and categoryIds, all saved or none, with sdkLanguage beside them when an input needs it. The trace function is created when Bitfab does not know it, and the answer gives each scenario's id, name, and whether it has inputs, the function's parameters when known, and what to do next. Sending traceFunctionKey with one description beside it, in place of scenarios, creates one the same way. A seeded scenario cannot be labeled until it has been replayed, since its assertions go on the trace of its first replay. To have Bitfab do the writing, send generate: true with a scenarioId or a traceId, and no field but regenerate and force. With the scenarioId of a scenario that has no trace, Bitfab writes its inputs from its name, description, and trigger and the function's parameters, waits for them, and returns them. With a traceId, Bitfab starts building that trace's scenario and returns at once, without waiting for it. ${SCENARIO_BUILD_FROM_TRACE} Any other edit to a trace with no scenario, or to a scenario id that does not exist, is refused. Returns the saved scenario.`,
   inputSchema: {
     ...scenarioTargetSchema,
-    traceFunctionKey: external_exports.string().min(1).optional().describe("Seed a new scenario under this trace function, with no trace behind it. Send it with description, and without traceId or scenarioId. Prefer seed_scenarios for new scenarios."),
+    traceFunctionKey: external_exports.string().min(1).optional().describe("Create scenarios under this trace function, with no trace behind them. Send it with scenarios, or with one description, and without traceId or scenarioId."),
+    scenarios: seededScenarios.optional().describe(`With traceFunctionKey: one to ${MAX_SEED_SCENARIOS} scenarios to create, all saved or none.`),
+    generate: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Pass true with a scenarioId or a traceId, and no other field but regenerate and force, to have Bitfab write: the inputs of a scenario that has no trace, or the whole scenario of a trace."),
+    ...scenarioBuildOptions,
     input: external_exports.preprocess(parseJsonString, external_exports.unknown()).optional().describe("When seeding, or with the scenarioId of a scenario with no trace: the arguments the trace function is called with when the scenario is replayed. For a TypeScript function, an array of the call arguments, or one value when the function takes exactly one parameter. For a Python function, an object of arguments by name, or an array of positional arguments; a function with one positional parameter takes an object not keyed by that parameter's name as its one argument."),
     inputMeta: external_exports.preprocess(parseJsonString, external_exports.unknown()).optional().describe("Only with input: the type and name details a trace's root span records beside its input. Leave it out for input written by hand."),
     sdkLanguage: external_exports.enum(["typescript", "python", "ruby", "go"]).optional().describe("Only with input: which Bitfab SDK replays the scenario, since input is in that SDK's shape. Leave it out to use the SDK of the trace function's latest trace or registered parameters."),
@@ -43184,26 +43311,16 @@ var saveScenario = {
     sources: external_exports.preprocess(parseJsonString, external_exports.record(external_exports.string(), external_exports.unknown())).optional().describe(`Where the records came from, as { frameAt, capturedAt, windows, coverage }: when the run started, when its data was captured (or null), how many days each windowed kind reaches (such as { "messagesDays": 3, "calendarDays": 7 }), and coverage, which gives each kind of data its capture status ("rewound-to-frame" for as of the run, "current-at-capture" for as of capture, "not-recorded" or "unavailable" for not captured) plus filledColumns { absentNullable, defaultedNonNullable }, the "table.column" names the capture predates. Only with records, never with recordsPath, which sends the file's own.`)
   }
 };
-var MAX_SEED_SCENARIOS = 50;
-var seedScenarios = {
+var seedScenarios = retired({
   name: "seed_scenarios",
   title: "Seed Scenarios",
   description: "Create scenarios that have no trace yet under one trace function, from a description each, all saved or none. Use it when the user wants cases to test that no run has shown yet. The trace function is created when Bitfab does not know it. Returns each scenario's id, name, and whether it has inputs, the function's parameters when known, and what to do next.",
   inputSchema: {
     traceFunctionKey: external_exports.string().trim().min(1).describe("The trace function the scenarios test, as its code names it."),
     sdkLanguage: external_exports.enum(["typescript", "python", "ruby", "go"]).optional().describe("Which Bitfab SDK replays the scenarios. Needed only with an input, and only when Bitfab knows neither a trace of the function nor its registered parameters."),
-    scenarios: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.object({
-      description: external_exports.string().trim().min(1).describe("The situation and what is supposed to happen, in a sentence or two."),
-      name: external_exports.string().trim().min(1).optional().describe("A short title. Left out, it is the description's first line."),
-      input: external_exports.unknown().optional().describe("The arguments the function is called with, as save_scenario takes them. Leave it out to set it later."),
-      inputMeta: external_exports.unknown().optional().describe("Only with input, as save_scenario takes it."),
-      sandboxes: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("Starting states of the scenario's sandboxes, keyed by sandbox name."),
-      trigger: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("The trigger, in the shape get_scenario returns."),
-      data: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("The data, in the shape get_scenario returns, without records."),
-      categoryIds: external_exports.array(external_exports.uuid()).optional().describe("Categories to file the scenario under.")
-    })).min(1).max(MAX_SEED_SCENARIOS)).describe(`One to ${MAX_SEED_SCENARIOS} scenarios to create.`)
+    scenarios: seededScenarios.describe(`One to ${MAX_SEED_SCENARIOS} scenarios to create.`)
   }
-};
+}, "Use save_scenario with traceFunctionKey and scenarios, which does the same thing.");
 var saveTraceCategories = {
   name: "save_trace_categories",
   title: "Save Trace Categories",
@@ -43213,21 +43330,20 @@ var saveTraceCategories = {
     categoryIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).max(100)).describe("Every category the trace belongs to, replacing its saved set. An empty list clears it.")
   }
 };
-var generateScenario = {
+var generateScenario = retired({
   name: "generate_scenario",
   title: "Generate Scenario",
-  description: "With scenarioId, write the inputs of a scenario that has no trace and return them. With traceId: start building the scenario for one trace and return at once, without waiting for it. The scenario's creation status becomes generating, and the answer names the scenario and its creation status. Read it later with get_scenario, which shows the creation status until the scenario is created or building it failed. Asking again while it is generating starts nothing more, and asking for one whose build failed starts it over. Bitfab builds the trigger itself for a noah-agent-turn trace, and the organization's scenario callback, when one is set up, fills in the rest for any trace. When Bitfab's scenario agent is turned on for the organization, Bitfab builds the whole scenario itself for any other trace with no callback, reading the trace and checking every quote against it. A trace that already has a scenario is left as it is and answers with that scenario's id, unless regenerate is true. Add force to regenerate when the scenario callback is still working on the scenario, for example after it answered 202 and its data never came. A replay, a trace outside this organization, or a trace Bitfab cannot build a scenario for (not noah-agent-turn, no scenario callback, and the scenario agent not turned on) is refused. Adding traces to a dataset links each one to an empty scenario, and starts this same build for each only when the organization has a scenario callback or the scenario agent turned on. What a good scenario holds, to check the built one against: https://docs.bitfab.ai/primitives/building-scenarios.md",
+  description: `With scenarioId, write the inputs of a scenario that has no trace and return them. With traceId: start building the scenario for one trace and return at once, without waiting for it. ${SCENARIO_BUILD_FROM_TRACE} What a good scenario holds, to check the built one against: https://docs.bitfab.ai/primitives/building-scenarios.md`,
   inputSchema: {
     traceId: external_exports.uuid().optional().describe("The trace to build a scenario for. Send this or scenarioId, not both."),
     scenarioId: external_exports.uuid().optional().describe("A scenario with no trace whose inputs Bitfab writes from its name, description, and trigger and the function's parameters. Waits for them and returns them. Send this or traceId, not both."),
-    regenerate: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Set true to build a scenario that already exists again: its name, description, trigger, data, and actual outcome are cleared, Bitfab builds the trigger again for a noah-agent-turn trace, and the organization's scenario callback, when one is set up, is asked again. Its categories, review status, labels, and assertions are kept. Asking while it is generating, or while the scenario callback is still working on it, starts nothing more unless force is true. Omit or set false to leave an existing scenario as it is."),
-    force: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Set true together with regenerate to start over even while the scenario is generating or the scenario callback is still working on it (it is waiting for the callback, or the callback answered 202 less than a day ago). The scenario is cleared and the callback is asked again. Refused without regenerate.")
+    ...scenarioBuildOptions
   }
-};
+}, "Use save_scenario with generate: true and the same traceId or scenarioId, which does the same thing.");
 var generateScenarioAssertions = {
   name: "generate_scenario_assertions",
   title: "Generate Scenario Assertions",
-  description: "Deprecated: current Bitfab plugins no longer list this tool, and Bitfab now drafts assertions from invariants on its own after a scenario written from a description first runs. For a scenario built from a trace, write assertions with save_trace_assertions, or leave a note on the scenario in the Inbox. Turn a person's label on one scenario, or an invariant, found by its id or by a trace it was built from, into up to four assertions, saved as draft agent assertions for review on the trace the scenario was built from. For a generated scenario, check its trigger, data, and records with get_scenario before calling this. A scenario not generated yet drafts from its trace's top-level input and output instead, and cites the trace's top-level span. The note says what the run got right or wrong, or what a correct run does; the verdict says whether the run was right overall. Each assertion cites the spans that settle its values, from the scenario's trigger, history, and records the run saw, and is saved on the trace those spans are on; records the run never saw are context only. A note that gives nothing a reviewer could check against a replay yields no assertions. An assertion never concludes that something did not exist from a kind of data the scenario's sources say was not read in full as of the run. With invariantId, the assertions check that the invariant holds in this scenario, stated with the scenario's own names, dates, and values, and each one is grouped under the invariant (get_trace_assertions shows which); a note then narrows which part of the invariant to check, and may be left out. An invariant that never comes up in the scenario yields no assertions. Send datasetId instead of traceId or scenarioId to check the invariant on every scenario in a dataset in one call, up to 50: the result lists what was drafted for each scenario, and which ones the invariant does not come up in. A trace with no scenario, a scenario id that does not exist, a scenario built from a replay, or an invariant of another trace function is refused, and so is a call with neither a note nor invariantId. Each drafted assertion then goes through the same check and rewrite as save_trace_assertions, and this call returns without waiting for it, so read the drafts back with get_trace_assertions for the wording the rewrite chose, which is the one to keep, any claim to save as its own assertion, and anything still to fix.",
+  description: "Deprecated: current Bitfab plugins no longer list this tool. Write assertions with save_assertions, passing invariantId to group one under the invariant it checks, or leave a note on the scenario in the Inbox. Turn a person's label on one scenario, or an invariant, found by its id or by a trace it was built from, into up to four assertions, saved as draft agent assertions for review on the trace the scenario was built from. For a generated scenario, check its trigger, data, and records with get_scenario before calling this. A scenario not generated yet drafts from its trace's top-level input and output instead, and cites the trace's top-level span. The note says what the run got right or wrong, or what a correct run does; the verdict says whether the run was right overall. Each assertion cites the spans that settle its values, from the scenario's trigger, history, and records the run saw, and is saved on the trace those spans are on; records the run never saw are context only. A note that gives nothing a reviewer could check against a replay yields no assertions. An assertion never concludes that something did not exist from a kind of data the scenario's sources say was not read in full as of the run. With invariantId, the assertions check that the invariant holds in this scenario, stated with the scenario's own names, dates, and values, and each one is grouped under the invariant (get_assertions shows which); a note then narrows which part of the invariant to check, and may be left out. An invariant that never comes up in the scenario yields no assertions. Send datasetId instead of traceId or scenarioId to check the invariant on every scenario in a dataset in one call, up to 50: the result lists what was drafted for each scenario, and which ones the invariant does not come up in. A trace with no scenario, a scenario id that does not exist, a scenario built from a replay, or an invariant of another trace function is refused, and so is a call with neither a note nor invariantId. Each drafted assertion then goes through the same check and rewrite as save_assertions, and this call returns without waiting for it, so read the drafts back with get_assertions for the wording the rewrite chose, which is the one to keep, any claim to save as its own assertion, and anything still to fix.",
   inputSchema: {
     ...scenarioTargetSchema,
     datasetId: external_exports.uuid().optional().describe("A dataset from save_dataset or list_datasets, of the same trace function as the invariant, to draft for every scenario in it. Needs invariantId, and takes no traceId, scenarioId, or verdict."),
@@ -43239,17 +43355,18 @@ var generateScenarioAssertions = {
 var saveInvariant = {
   name: "save_invariant",
   title: "Save Invariant",
-  description: "Save an invariant: a sentence or two a person wrote for how their agent should behave on every run of one trace function, setting the bounds of one behavior. Call it when the person describes how their agent should or should not behave in general, rather than what one run got right or wrong. An invariant maps an input to an outcome: write the situation it applies in, then the agent, a verb, and what it does or does not do, as in 'When the user asks only for a draft, the agent does not send the email', and leave the situation out only when the rule holds whatever the input. Word it by keeping the person's intent and leaving out any one run's names, dates, or values, so it outlasts the code. Name people and things by what a run shows about them (the person who copied the agent, the customer who wrote in), never by a role a run cannot tell, such as the principal or the account owner: a part of the invariant a scenario cannot resolve drafts no assertion. One invariant states one rule: when the person describes two requirements that can each fail on their own, save two. Read the text back to the person before saving it. Omit id to create one, or pass an existing id to reword it, with the trace function it was saved for: an invariant keeps its trace function, and rewording leaves the assertions already grouped under it as they are. Bitfab then finds which scenarios written from a description it applies to, and drafts the assertions that check it once each one has run. For a scenario built from a trace, write each assertion yourself with save_trace_assertions, passing this invariant's id as invariantId and stating it with that run's own names, dates, and values. The person can watch each invariant and its assertions on the trace function's Invariants page in Bitfab.",
+  description: "Save an invariant: a sentence or two a person wrote for how their agent should behave on every run of one trace function, setting the bounds of one behavior. Call it when the person describes how their agent should or should not behave in general, rather than what one run got right or wrong. An invariant maps an input to an outcome: write the situation it applies in, then the agent, a verb, and what it does or does not do, as in 'When the user asks only for a draft, the agent does not send the email', and leave the situation out only when the rule holds whatever the input. Word it by keeping the person's intent and leaving out any one run's names, dates, or values, so it outlasts the code. Name people and things by what a run shows about them (the person who copied the agent, the customer who wrote in), never by a role a run cannot tell, such as the principal or the account owner: Bitfab cannot tell which scenarios a rule about such a role applies to. One invariant states one rule: when the person describes two requirements that can each fail on their own, save two. Read the text back to the person before saving it. Omit id to create one, or pass an existing id to reword it, with the trace function it was saved for: an invariant keeps its trace function. To retire an invariant, pass its id with archive: true and nothing else: list_invariants leaves it out and it applies to no scenario. Rewording or archiving an invariant changes none of the assertions grouped under it, and Bitfab writes none of them again to fit the new text: they are kept as written and still checked on replays, and a read of each then says its invariant changed after it was written. Reword or archive each one yourself with save_assertions. After a save, Bitfab finds which scenarios written from a description it applies to, and get_scenario lists it under each one's applicable invariants. Bitfab drafts no assertion from an invariant on its own. Write each assertion yourself with save_assertions on a run's trace, passing this invariant's id as invariantId and stating it with that run's own names, dates, and values. The person can watch each invariant and its assertions on the trace function's Invariants page in Bitfab.",
   inputSchema: {
-    id: external_exports.uuid().optional().describe("Existing invariant to reword. Omit to create one."),
-    traceFunctionKey: external_exports.string().trim().min(1).describe("The trace function whose runs it holds for, from list_trace_functions."),
-    text: external_exports.string().trim().min(1).max(2e3).describe("The invariant, a sentence or two.")
+    id: external_exports.uuid().optional().describe("Existing invariant to reword or archive. Omit to create one."),
+    traceFunctionKey: external_exports.string().trim().min(1).optional().describe("The trace function whose runs it holds for, from list_trace_functions. Needed to create or reword an invariant, and left out when archiving one."),
+    text: external_exports.string().trim().min(1).max(2e3).optional().describe("The invariant, a sentence or two. Needed to create or reword an invariant, and left out when archiving one."),
+    archive: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Pass true with id, and nothing else, to archive the invariant.")
   }
 };
 var listInvariants = {
   name: "list_invariants",
   title: "List Invariants",
-  description: "List the invariants saved for one trace function, newest first, each with its id and text. Check it before save_invariant so the same rule is not saved twice, and to find the invariantId that save_trace_assertions takes to group an assertion under it.",
+  description: "List the invariants saved for one trace function, newest first, each with its id and text. Archived invariants are left out. Check it before save_invariant so the same rule is not saved twice, and to find the invariantId that save_assertions takes to group an assertion under it, or that list_scenarios takes to list the scenarios it applies to.",
   inputSchema: {
     traceFunctionKey: external_exports.string().trim().min(1).describe("The trace function, from list_trace_functions.")
   }
@@ -43257,9 +43374,7 @@ var listInvariants = {
 var ALL_TOOL_CONTRACTS = [
   getGraderVerdicts,
   saveGraderVerdicts,
-  saveAssertionVerdicts,
-  getGraderLabels,
-  saveGraderLabels,
+  saveVerdicts,
   getExperiment,
   getExperimentGroup,
   saveExperiment,
@@ -43275,28 +43390,15 @@ var ALL_TOOL_CONTRACTS = [
   getTraces,
   getTraceVerdicts,
   generateVerdictEvidence,
-  getTraceLabels,
-  generateLabelEvidence,
   getSpanField,
   getSpan,
-  saveAgentVerdicts,
-  saveHumanVerdicts,
-  saveAgentLabels,
-  saveHumanLabels,
   saveCategory,
   listCategories,
   getCategory,
   deleteCategory,
-  saveAssertionCategory,
-  listAssertionCategories,
-  getAssertionCategory,
-  deleteAssertionCategory,
-  generateTraceAssertions,
-  regenerateAssertion,
-  saveTraceAssertions,
-  getTraceAssertions,
-  listTraceAssertions,
-  archiveTraceAssertions,
+  saveAssertions,
+  getAssertions,
+  listAssertions,
   saveProperty,
   deleteProperty,
   listProperties,
@@ -43326,15 +43428,23 @@ var ALL_TOOL_CONTRACTS = [
   saveSimPlan,
   getScenarioTemplate,
   saveScenarioTemplate,
-  generateScenarioTemplate,
   listScenarios,
   getScenario,
   saveScenario,
-  seedScenarios,
   saveTraceCategories,
-  generateScenario,
   saveInvariant,
   listInvariants
+];
+var DEPRECATED_TOOL_CONTRACTS = [
+  generateScenarioAssertions,
+  generateTraceAssertions,
+  archiveTraceAssertions,
+  generateScenarioTemplate,
+  seedScenarios,
+  generateScenario,
+  saveAgentVerdicts,
+  saveHumanVerdicts,
+  saveAssertionVerdicts
 ];
 var TOOL_NAMES = ALL_TOOL_CONTRACTS.map((contract) => contract.name).sort();
 
@@ -43524,19 +43634,6 @@ function createBitfabToolHandlers(platform, getConfig2, pluginVersion) {
   function proxyToolCall(toolName, args) {
     return proxy.toolCall(getConfig2(), toolName, withLegacyExperimentKeys(args));
   }
-  function withLegacySourceTraceId(entries) {
-    return entries?.map((entry) => entry.originalTraceId !== void 0 && entry.sourceTraceId === void 0 ? { ...entry, sourceTraceId: entry.originalTraceId } : entry);
-  }
-  function handleSaveAgentVerdictsAs(toolName) {
-    return async (args) => {
-      const { experimentId, verdicts, labels } = args;
-      return proxyToolCall(toolName, {
-        experimentId,
-        verdicts: withLegacySourceTraceId(verdicts),
-        labels: withLegacySourceTraceId(labels)
-      });
-    };
-  }
   async function handleSaveExperimentGroup(args) {
     const { experimentGroupId, experimentIds, name, notes } = args;
     if (experimentGroupId === void 0 && experimentIds === void 0) {
@@ -43573,8 +43670,6 @@ function createBitfabToolHandlers(platform, getConfig2, pluginVersion) {
     return proxyToolCall("save_scenario", { ...rest, ...read });
   }
   const specialHandlers = {
-    [saveAgentVerdicts.name]: handleSaveAgentVerdictsAs(saveAgentVerdicts.name),
-    [saveAgentLabels.name]: handleSaveAgentVerdictsAs(saveAgentLabels.name),
     [saveExperimentGroup.name]: handleSaveExperimentGroup,
     [saveScenario.name]: handleSaveScenario
   };
@@ -43582,7 +43677,11 @@ function createBitfabToolHandlers(platform, getConfig2, pluginVersion) {
     contract,
     handle: specialHandlers[contract.name] ?? ((args) => proxyToolCall(contract.name, args))
   }));
-  return { proxy, handlers };
+  const retiredHandlers = DEPRECATED_TOOL_CONTRACTS.map((contract) => ({
+    contract,
+    handle: (args) => proxyToolCall(contract.name, args)
+  }));
+  return { proxy, handlers, retiredHandlers };
 }
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/mcpInstructions.js
@@ -43623,11 +43722,11 @@ Reading what happened:
 - Find the traced function with ${listTraceFunctions.name} and its traces with ${searchTraces.name}. Read them with ${getTraces.name} and a long value with ${getSpanField.name}.
 
 Writing down what should happen:
-- An assertion says what should happen when a trace is replayed: draft with ${generateTraceAssertions.name}, write with ${saveTraceAssertions.name} (drafts until confirmed), retire with ${archiveTraceAssertions.name}.
-- A verdict says whether a run passed an assertion: read assertions with ${getTraceAssertions.name}, record yours with ${saveAgentVerdicts.name}; ${saveHumanVerdicts.name} is only for the user's own.
+- An assertion says what should happen when a trace is replayed: write and retire them with ${saveAssertions.name} (drafts until confirmed). ${saveInvariant.name} saves a rule every run should follow.
+- A verdict says whether a run passed an assertion: read assertions with ${getAssertions.name}, save one with ${saveVerdicts.name} (source "agent" for yours, "human" only for the user's).
 
 Scenarios no trace shows yet:
-- Create them from descriptions with ${seedScenarios.name}. Set inputs and sandboxes with ${saveScenario.name}, or have ${generateScenario.name} write inputs from the parameters \`bitfab-register --registry <path>\` sends. Run them with \`--scenario-ids\`. The first run becomes their trace.
+- Create them from descriptions with ${saveScenario.name} (\`scenarios\`); set inputs and sandboxes there, or \`generate: true\` on a \`scenarioId\` writes inputs from the parameters \`bitfab-register --registry <path>\` sends. Run them with \`--scenario-ids\`. The first run becomes their trace.
 
 Datasets (traces replayed together): ${listDatasets.name}, ${saveDataset.name}, ${addTracesToDataset.name}.
 
@@ -43636,15 +43735,17 @@ Use \`${platform.setupHint}\` to instrument code, set up replay or cloud replay,
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/mcpServer.js
 function createMcpServer(platform, getConfig2, pluginVersion) {
-  const { proxy, handlers } = createBitfabToolHandlers(platform, getConfig2, pluginVersion);
+  const { proxy, handlers, retiredHandlers } = createBitfabToolHandlers(platform, getConfig2, pluginVersion);
+  const answered = [...handlers, ...retiredHandlers];
   const server = new McpServer({
     name: "Bitfab",
     version: pluginVersion
   }, { instructions: buildMcpInstructions(platform) });
-  for (const { contract, handle } of handlers) {
+  for (const { contract, handle } of answered) {
     server.registerTool(contract.name, toolConfig(contract), async (args) => handle(args));
   }
-  installToolParameterWarnings(server.server, handlers.map(({ contract }) => contract), `Bitfab plugin ${pluginVersion}`);
+  installToolParameterWarnings(server.server, answered.map(({ contract }) => contract), `Bitfab plugin ${pluginVersion}`);
+  hideToolsFromList(server.server, retiredHandlers.map(({ contract }) => contract));
   installDeprecatedToolCallRewrites(server.server);
   return { server, proxy };
 }
@@ -46638,9 +46739,7 @@ var setupFlow = bitfabKit.defineFlow({
     getTemplateReference: { kind: "mcp", name: "get_template_reference" },
     getTemplate: { kind: "mcp", name: "get_template" },
     saveTemplate: { kind: "mcp", name: "save_template" },
-    seedScenarios: { kind: "mcp", name: "seed_scenarios" },
-    saveScenario: { kind: "mcp", name: "save_scenario" },
-    generateScenario: { kind: "mcp", name: "generate_scenario" }
+    saveScenario: { kind: "mcp", name: "save_scenario" }
   },
   intro: `{{#ask-user-question}}**Always {{askVerb}} when asking questions or presenting choices** (one exception: a step that explicitly says its answer is free-form, such as asking which file or function to instrument once the user has said they know, asks in plain chat and waits, because a menu there would stand between the user and the answer only they hold). Never print a question as text and wait.{{/ask-user-question}}{{^ask-user-question}}**When the flow branches, always present the options clearly and wait for the user's answer before proceeding.** Number or letter the options so the user can pick by reference.{{/ask-user-question}} Rules:
 - Recommend an option first, explain why in one line
@@ -47963,9 +48062,9 @@ When the command is not found, the installed SDK is older than \`bitfab-register
         {
           id: "create-scenarios",
           kind: "action",
-          toolCalls: ["seedScenarios", "generateScenario", "saveScenario"],
+          toolCalls: ["saveScenario"],
           title: "Create the scenarios and set their world",
-          body: `Read the function and its callers, then draft three to five situations it should handle, each a sentence or two saying the situation and what should happen. Show them to the user and create the ones they keep with {{tool:seedScenarios}} under the function's trace function key. Then give each its inputs: {{tool:generateScenario}} with its \`scenarioId\` writes them from the description and the function's parameters, or send them yourself with {{tool:saveScenario}} (\`scenarioId\`, \`input\`). When the function reads a service with a sandbox, send that sandbox's starting state with {{tool:saveScenario}} (\`sandboxes\`). End with the command that runs them, \`bitfab-run-scenarios --registry <registry-path> <trace-function-key> --scenario-ids <id>,<id> --code-change working-tree --experiment-group-id <new UUID> --experiment-group-name "<what the run tests>"\`, and say that the first run of each becomes its trace. Do NOT run it yourself: it calls the function for real wherever nothing is mocked.`,
+          body: `Read the function and its callers, then draft three to five situations it should handle, each a sentence or two saying the situation and what should happen. Show them to the user and create the ones they keep with {{tool:saveScenario}} (\`traceFunctionKey\` set to the function's trace function key, \`scenarios\` with one entry per situation). Then give each its inputs: {{tool:saveScenario}} with its \`scenarioId\` and \`generate: true\` writes them from the description and the function's parameters, or send them yourself with {{tool:saveScenario}} (\`scenarioId\`, \`input\`). When the function reads a service with a sandbox, send that sandbox's starting state with {{tool:saveScenario}} (\`sandboxes\`). End with the command that runs them, \`bitfab-run-scenarios --registry <registry-path> <trace-function-key> --scenario-ids <id>,<id> --code-change working-tree --experiment-group-id <new UUID> --experiment-group-name "<what the run tests>"\`, and say that the first run of each becomes its trace. Do NOT run it yourself: it calls the function for real wherever nothing is mocked.`,
           next: "cleanup/finish"
         }
       ]
