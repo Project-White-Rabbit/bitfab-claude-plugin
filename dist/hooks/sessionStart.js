@@ -5,12 +5,12 @@ import {
 } from "../chunks/chunk-FQSXOP32.js";
 import {
   platform
-} from "../chunks/chunk-5D34GZME.js";
+} from "../chunks/chunk-MHRMDZ5D.js";
 import {
   readHookStdin,
   runCaptureHook,
   runSessionStart
-} from "../chunks/chunk-6ZPPRROQ.js";
+} from "../chunks/chunk-LHGKJWTN.js";
 
 // _target/dist/hooks/sessionStart.js
 var input = readHookStdin();
