@@ -2,7 +2,7 @@ import { createRequire as __bitfabCreateRequire } from 'node:module'; const requ
 import {
   detectClaudeInstallScopes,
   pluginUpdateScopes
-} from "./chunk-L2K6MADE.js";
+} from "./chunk-TKAI3MXI.js";
 
 // _target/dist/platform.js
 var PLUGIN_KEY = "bitfab@bitfab";
