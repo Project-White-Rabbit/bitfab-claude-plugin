@@ -4,10 +4,10 @@ import {
 } from "../chunks/chunk-FQSXOP32.js";
 import {
   platform
-} from "../chunks/chunk-UCWMHQHF.js";
+} from "../chunks/chunk-T27N6QER.js";
 import {
   runStartDataset
-} from "../chunks/chunk-TKAI3MXI.js";
+} from "../chunks/chunk-H5LXQPXA.js";
 
 // _target/dist/commands/startDataset.js
 runStartDataset(platform, getVersion()).catch((err) => {
