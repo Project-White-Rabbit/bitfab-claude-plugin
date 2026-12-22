@@ -42221,7 +42221,9 @@ var DEPRECATED_TOOL_NAMES = {
   delete_assertion_category: "delete_category",
   save_trace_assertions: "save_assertions",
   get_trace_assertions: "get_assertions",
-  list_trace_assertions: "list_assertions"
+  list_trace_assertions: "list_assertions",
+  get_scenario_template: "get_trace_visualization_template",
+  save_scenario_template: "save_trace_visualization_template"
 };
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -43197,37 +43199,37 @@ var saveSimPlan = {
     })).min(1).max(500)).describe("Nodes to change (1-500). `name` is the span name; `captureContent` false stops recording that span's inputs and outputs and does the same for every node beneath it, true records them again for that node only.")
   }
 };
-var scenarioTemplateFunctionKey = external_exports.string().min(1).describe("Trace function key, as list_trace_functions prints it.");
-var getScenarioTemplate = {
-  name: "get_scenario_template",
-  title: "Get Scenario Template",
-  description: "Read the scenario template of one trace function: the React component the scenario page uses to show that function's scenarios to a reviewer. Bitfab's template agent writes it by itself when the function first gets scenarios. Returns which version is shown, whether a generation is running or failed, the last note given to the agent, the template's source, and the rules a template must follow (its props, the components it may import, and how it should read and look). Call it before editing a template with save_scenario_template.",
+var traceVisualizationTemplateFunctionKey = external_exports.string().min(1).describe("Trace function key, as list_trace_functions prints it.");
+var getTraceVisualizationTemplate = {
+  name: "get_trace_visualization_template",
+  title: "Get Trace Visualization Template",
+  description: "Read the trace visualization template of one trace function: the React component Bitfab uses to draw each of that function's traces for a person to read. Bitfab's template agent writes it by itself when one of the function's traces is first opened. Returns which version is shown, whether a generation is running or failed, the last note given to the agent, the template's source, and the rules a template must follow (its props, the components it may import, and how it should read and look). Call it before editing a template with save_trace_visualization_template.",
   inputSchema: {
-    traceFunctionKey: scenarioTemplateFunctionKey
+    traceFunctionKey: traceVisualizationTemplateFunctionKey
   }
 };
-var SCENARIO_TEMPLATE_GENERATION = "It starts from the current version, follows the note when one is given, checks its work on a sample of the function's scenarios, and saves a new version in one to three minutes. Returns right away; call get_scenario_template to see the result. A newer request replaces one still running.";
-var scenarioTemplateNote = external_exports.string().trim().max(2e3).optional().describe("What Bitfab's template agent should change, in plain words (for example, show the messages the agent sent before its actions). Omit to rewrite the template from the function's scenarios.");
-var saveScenarioTemplate = {
-  name: "save_scenario_template",
-  title: "Save Scenario Template",
-  description: `Save a new version of one trace function's scenario template, shown on the scenario page. Call it when the user wants to change how their scenarios are shown. When you have made the change yourself, send source: the whole template, a React component as get_scenario_template returns it. It is compiled and rendered on a sample of the function's scenarios first; if it does not compile or a scenario does not render, nothing is saved and the errors come back to fix. Saving replaces any generation that is running. To have Bitfab's template agent make the change instead, send generate: true in place of source, with an optional note. ${SCENARIO_TEMPLATE_GENERATION}`,
+var TRACE_VISUALIZATION_TEMPLATE_GENERATION = "It starts from the current version, follows the note when one is given, checks its work on a sample of the function's traces, and saves a new version in one to three minutes. Returns right away; call get_trace_visualization_template to see the result. A newer request replaces one still running.";
+var traceVisualizationTemplateNote = external_exports.string().trim().max(2e3).optional().describe("What Bitfab's template agent should change, in plain words (for example, show the messages the agent sent before its actions). Omit to rewrite the template from the function's traces.");
+var saveTraceVisualizationTemplate = {
+  name: "save_trace_visualization_template",
+  title: "Save Trace Visualization Template",
+  description: `Save a new version of one trace function's trace visualization template, which draws each of the function's traces. Call it when the user wants to change how their traces are shown. When you have made the change yourself, send source: the whole template, a React component as get_trace_visualization_template returns it. It is compiled and rendered on a sample of the function's traces first; if it does not compile or a trace does not render, nothing is saved and the errors come back to fix. Saving replaces any generation that is running. To have Bitfab's template agent make the change instead, send generate: true in place of source, with an optional note. ${TRACE_VISUALIZATION_TEMPLATE_GENERATION}`,
   inputSchema: {
-    traceFunctionKey: scenarioTemplateFunctionKey,
+    traceFunctionKey: traceVisualizationTemplateFunctionKey,
     source: external_exports.string().min(1).max(2e5).optional().describe("The whole template source: one React component, the default export. Send this or generate: true, not both."),
     generate: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Pass true, without source, to have Bitfab's template agent write the new version."),
-    note: scenarioTemplateNote
+    note: traceVisualizationTemplateNote
   }
 };
-var generateScenarioTemplate = retired({
+var generateTraceVisualizationTemplate = retired({
   name: "generate_scenario_template",
   title: "Generate Scenario Template",
-  description: `Have Bitfab's template agent write a new version of one trace function's scenario template. ${SCENARIO_TEMPLATE_GENERATION}`,
+  description: `Have Bitfab's template agent write a new version of one trace function's trace visualization template. ${TRACE_VISUALIZATION_TEMPLATE_GENERATION}`,
   inputSchema: {
-    traceFunctionKey: scenarioTemplateFunctionKey,
-    note: scenarioTemplateNote
+    traceFunctionKey: traceVisualizationTemplateFunctionKey,
+    note: traceVisualizationTemplateNote
   }
-}, "Use save_scenario_template with generate: true, which does the same thing.");
+}, "Use save_trace_visualization_template with generate: true, which does the same thing.");
 var scenarioTargetSchema = {
   traceId: external_exports.uuid().optional().describe("ID of a trace whose scenario to use. Send this or scenarioId, not both."),
   scenarioId: external_exports.uuid().optional().describe("ID of the scenario, as get_scenario prints it. Send this or traceId, not both.")
@@ -43427,8 +43429,8 @@ var ALL_TOOL_CONTRACTS = [
   saveTemplate,
   getSimPlan,
   saveSimPlan,
-  getScenarioTemplate,
-  saveScenarioTemplate,
+  getTraceVisualizationTemplate,
+  saveTraceVisualizationTemplate,
   listScenarios,
   getScenario,
   saveScenario,
@@ -43440,7 +43442,7 @@ var DEPRECATED_TOOL_CONTRACTS = [
   generateScenarioAssertions,
   generateTraceAssertions,
   archiveTraceAssertions,
-  generateScenarioTemplate,
+  generateTraceVisualizationTemplate,
   seedScenarios,
   generateScenario,
   saveAgentVerdicts,
