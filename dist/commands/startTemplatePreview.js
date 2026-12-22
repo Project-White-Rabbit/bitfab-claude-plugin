@@ -4,10 +4,10 @@ import {
 } from "../chunks/chunk-FQSXOP32.js";
 import {
   platform
-} from "../chunks/chunk-RUSV2Q77.js";
+} from "../chunks/chunk-ZFNEC7OL.js";
 import {
   runStartTemplatePreview
-} from "../chunks/chunk-AVXDR6UA.js";
+} from "../chunks/chunk-BKHNA4CW.js";
 
 // _target/dist/commands/startTemplatePreview.js
 runStartTemplatePreview(platform, getVersion()).catch((err) => {
