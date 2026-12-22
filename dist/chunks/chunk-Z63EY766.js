@@ -42550,16 +42550,17 @@ var getDatabaseConnectionStatus = {
 var listTraceFunctions = {
   name: "list_trace_functions",
   title: "List Trace Functions",
-  description: "List all traced functions in your organization. Use this to discover which functions are instrumented with the Bitfab SDK. A function whose baseline branch is not main has that branch on the line under its key.",
+  description: "List every traced function in the organization by key, the identifier every other tool takes. Call it to find a function's key, including when the user calls the function by its display name. Its display name, its baseline branch when that is not main, and what its scenarios are built from are printed under the key.",
   inputSchema: {}
 };
 var saveTraceFunction = {
   name: "save_trace_function",
   title: "Save Trace Function",
-  description: "Change a trace function's settings: its baseline branch, what its scenarios are built from (scenarioGenerationSources), or both. The baseline branch is the git branch its results are measured against, main until it is changed. A replay started without --baseline-experiment-id is compared with the last completed experiment on that branch that replayed at least half of the same traces, leaving out runs that tested uncommitted edits, or with the original traces when there is none. Changing the branch affects only experiments started afterwards. Set it when the user's team merges into another branch, such as master or dev.",
+  description: "Change a trace function's settings: the name the Bitfab dashboard shows for it (displayName), the git branch its results are measured against (baselineBranch), or what its scenarios are built from (scenarioGenerationSources). Pass at least one; the ones you leave out are kept. Set displayName right after you instrument a function, and when the user asks to rename one. Set baselineBranch when the user's team merges into a branch other than main. Naming a key Bitfab has not seen adds the function, so you can name it before its first trace.",
   inputSchema: {
-    traceFunctionKey: external_exports.string().min(1).describe("The trace function to change, from list_trace_functions."),
-    baselineBranch: external_exports.string().trim().min(1).max(255).optional().describe("The git branch name as it is checked out, such as main or dev, with no origin/ in front. Left out, it is kept."),
+    traceFunctionKey: external_exports.string().min(1).describe("The key of the trace function to change, from list_trace_functions or exactly as it is written in the code."),
+    displayName: external_exports.string().trim().min(1).max(100).nullable().optional().describe("The name people read in the dashboard in place of the key: what the function does in two to five plain words, in sentence case, such as Support ticket triage. It changes nothing in the code. Pass null to clear it and show the key again."),
+    baselineBranch: external_exports.string().trim().min(1).max(255).optional().describe("The git branch name as it is checked out, such as main or dev, with no origin/ in front. An experiment started afterwards without --baseline-experiment-id is compared with the last completed experiment on this branch that replayed at least half of the same traces, leaving out runs that tested uncommitted edits, or with the original traces when there is none."),
     scenarioGenerationSources: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.object({
       kind: external_exports.enum(["trace", "inputs", "sandbox"]),
       sandbox: external_exports.string().trim().min(1).max(200).optional()
@@ -46732,7 +46733,8 @@ var setupFlow = bitfabKit.defineFlow({
     getTemplateReference: { kind: "mcp", name: "get_template_reference" },
     getTemplate: { kind: "mcp", name: "get_template" },
     saveTemplate: { kind: "mcp", name: "save_template" },
-    saveScenario: { kind: "mcp", name: "save_scenario" }
+    saveScenario: { kind: "mcp", name: "save_scenario" },
+    saveTraceFunction: { kind: "mcp", name: "save_trace_function" }
   },
   intro: `{{#ask-user-question}}**Always {{askVerb}} when asking questions or presenting choices** (one exception: a step that explicitly says its answer is free-form, such as asking which file or function to instrument once the user has said they know, asks in plain chat and waits, because a menu there would stand between the user and the answer only they hold). Never print a question as text and wait.{{/ask-user-question}}{{^ask-user-question}}**When the flow branches, always present the options clearly and wait for the user's answer before proceeding.** Number or letter the options so the user can pick by reference.{{/ask-user-question}} Rules:
 - Recommend an option first, explain why in one line
@@ -47467,6 +47469,16 @@ Recommend one to start with. **Ask the user to pick exactly ONE workflow to inst
   - **Side-effect check**: if importing the instrumented function triggers module-level side effects (booting listeners/ports or making external calls), stop and surface the blocker. Import-time work runs before replay interception exists; defer every unsafe action behind a replay-mockable marked span instead of choosing a different deployment environment.{{/codex}}
 
 Include the replay registry module in the change summary alongside the instrumented files. For a TypeScript opt-out root, also include the build config or start command that now carries the transform adapter.`,
+          next: "instrument/name-function"
+        },
+        {
+          id: "name-function",
+          kind: "action",
+          toolCalls: ["listFunctions", "saveTraceFunction"],
+          title: "Give the trace function a readable name",
+          body: `Call {{tool:saveTraceFunction}} with \`traceFunctionKey\` set to the key exactly as it is written in the code, and \`displayName\` set to what the workflow does in two to five plain words, in sentence case (\`handleSupportTicket\` becomes "Support ticket triage"). The dashboard shows this name in place of the key; the key in the code stays as it is. It works before the first trace arrives.
+
+Choose the name yourself from what the code does, without asking, and mention it in one line so the user can change it. When this function was already instrumented, look it up with {{tool:listFunctions}} first and keep a display name it already has. If the call fails or the tool is missing, say so in one line and go on: the dashboard shows the key until a name is set.`,
           next: "instrument/tell-user-how-to-run"
         },
         {
@@ -48840,7 +48852,7 @@ var VERIFY_INSTRUMENTATION_STEP = {
 Do not run the real workflow or replay in this state unless the user explicitly asked for an end-to-end run; those commands may call paid providers or create external data. The CLI host performs another deterministic verification when you stop and will return concrete failures to repair. Continue only when the generated code passes the applicable static checks, or when you can clearly identify a pre-existing blocker.`,
   toolCalls: ["ask", "edit", "searchTraces"],
   kind: "action",
-  next: "instrument/tell-user-how-to-run"
+  next: "instrument/name-function"
 };
 var VERIFY_MODIFICATION_STEP = {
   ...VERIFY_INSTRUMENTATION_STEP,
