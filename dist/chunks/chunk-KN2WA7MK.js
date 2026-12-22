@@ -30961,8 +30961,8 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.88.1",
-  python: "0.89.0",
+  typescript: "0.89.0",
+  python: "0.90.0",
   ruby: "0.88.0",
   go: "0.88.0"
 };
@@ -46508,8 +46508,8 @@ var FRAMEWORKS = [
     },
     autoCapture: { modelCall: "observed" },
     signals: {
-      ts: "`@browserbasehq/sdk`, `@browserbasehq/stagehand`, or an MCP client connected to `mcp.browserbase.com`; trace what drives the session with `getBrowserbaseIntegration(key).instrument(page, { session })` (a Playwright or Puppeteer page, a Stagehand instance, or the MCP client) and register `runStep({ buildBrowser })` for replay. Trace the agent that takes the steps as its own root too, and where it creates the session itself, open the page with `openBrowser({ buildBrowser }, use)` instead so replaying the agent needs no session. Pass the MCP server itself, not its inner client: its own code around `callTool` then runs again on replay. A browser tool the code adds that does not go through Browserbase (a screenshot over its own CDP connection, say) records with `step(name, call, { arguments })`",
-      py: "`browserbase`, `stagehand`, or an MCP server connected to `mcp.browserbase.com`; trace what drives the session with `get_browserbase_integration(key).instrument(page, session=session)` (a Playwright page, a Stagehand session, or the MCP server) and register `run_step(build_browser=...)` for replay. Trace the agent that takes the steps as its own root too, and where it creates the session itself, open the page with `open_browser(build_browser=...)` instead so replaying the agent needs no session. Pass the MCP server itself, not its `session`: its own code around `call_tool` then runs again on replay. A browser tool the code adds that does not go through Browserbase (a screenshot over its own CDP connection, say) records with `step_async(name, call, arguments=...)`"
+      ts: "`@browserbasehq/sdk`, `@browserbasehq/stagehand`, or an MCP client connected to `mcp.browserbase.com`; trace what drives the session with `getBrowserbaseIntegration(key).instrument(page, { session })` (a Playwright or Puppeteer page, a Stagehand instance, or the MCP client) and register `runStep({ buildBrowser })` for replay. Trace the agent that takes the steps as its own root too, and where it creates the session itself, open the page with `openBrowser({ buildBrowser }, use)` instead. Replaying the agent runs its steps live by default; build the integration with `mockStepsOnReplay: true` to answer them from the recording, and that replay needs no session. Pass the MCP server itself, not its inner client: its own code around `callTool` then runs again on replay. A browser tool the code adds that does not go through Browserbase (a screenshot over its own CDP connection, say) records with `step(name, call, { arguments })`",
+      py: "`browserbase`, `stagehand`, or an MCP server connected to `mcp.browserbase.com`; trace what drives the session with `get_browserbase_integration(key).instrument(page, session=session)` (a Playwright page, a Stagehand session, or the MCP server) and register `run_step(build_browser=...)` for replay. Trace the agent that takes the steps as its own root too, and where it creates the session itself, open the page with `open_browser(build_browser=...)` instead. Replaying the agent runs its steps live by default; build the integration with `mock_steps_on_replay=True` to answer them from the recording, and that replay needs no session. Pass the MCP server itself, not its `session`: its own code around `call_tool` then runs again on replay. A browser tool the code adds that does not go through Browserbase (a screenshot over its own CDP connection, say) records with `step_async(name, call, arguments=...)`"
     }
   }
 ];
@@ -46589,7 +46589,7 @@ var AUTO_CAPTURE_ROLE_LABEL = {
 };
 var WRAPPED_ROLE_REPLAY_DEFAULT = {
   modelCall: "though re-run live by default",
-  child: "and answered from the recording by default"
+  child: "but they run live by default, so pass `mockToolsOnReplay` / `mock_tools_on_replay` as `true` / `True` or a list of tool names to answer them from the recording"
 };
 function frameworkMockabilityBullets() {
   return FRAMEWORKS.map((f) => {
@@ -46604,7 +46604,7 @@ function frameworkMockabilityBullets() {
       clauses.push(`${AUTO_CAPTURE_ROLE_LABEL[role]} spans run through \`withSpan\` via its ${f.handlerNoun}, so they ARE mockable (${WRAPPED_ROLE_REPLAY_DEFAULT[role]})`);
     }
     if (f.experimentalToolReplay) {
-      clauses.push(`${f.experimentalToolReplay.spans} configured through its Experimental (alpha) ${namePair(f.experimentalToolReplay.factory)} integration ARE mockable; callback-only tool spans remain NOT mockable`);
+      clauses.push(`${f.experimentalToolReplay.spans} configured through its Experimental (alpha) ${namePair(f.experimentalToolReplay.factory)} integration ARE mockable, but they run live by default, so build it with \`mockToolsOnReplay\` / \`mock_tools_on_replay\` as \`true\` / \`True\` or a list of tool names to answer them from the recording; callback-only tool spans remain NOT mockable`);
     }
     return `- **${f.label}**: ${clauses.join("; ")}.`;
   }).join("\n");
