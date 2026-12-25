@@ -2,7 +2,7 @@ import { createRequire as __bitfabCreateRequire } from 'node:module'; const requ
 import {
   detectClaudeInstallScopes,
   pluginUpdateScopes
-} from "./chunk-LBLWZIGC.js";
+} from "./chunk-JY6OUMW6.js";
 
 // _target/dist/platform.js
 var PLUGIN_KEY = "bitfab@bitfab";
@@ -15,8 +15,7 @@ function buildPluginUpdateCommands(scopes) {
 }
 var platform = {
   authPath: "claude",
-  loginHint: "/bitfab:setup login",
-  setupHint: "/bitfab:setup",
+  loginHint: "npx bitfab login",
   updateHint: "/bitfab:update",
   repo: "Project-White-Rabbit/bitfab-claude-plugin",
   remotePackageJsonPath: "package.json",

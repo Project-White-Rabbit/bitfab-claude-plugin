@@ -568,8 +568,8 @@ var require_clean = __commonJS({
     "use strict";
     var parse3 = require_parse();
     var clean = (version2, options) => {
-      const s2 = parse3(version2.trim().replace(/^[=v]+/, ""), options);
-      return s2 ? s2.version : null;
+      const s = parse3(version2.trim().replace(/^[=v]+/, ""), options);
+      return s ? s.version : null;
     };
     module.exports = clean;
   }
@@ -1147,20 +1147,20 @@ var require_trim_comparator_whitespace = __commonJS({
     var trimComparatorWhitespace = (range) => {
       let result = "";
       let copyFrom = 0;
-      let cursor2 = 0;
+      let cursor = 0;
       const digitRuns = { start: -1, end: -1, previousStart: -1, previousEnd: -1 };
-      while (cursor2 < range.length) {
-        const matchStart = cursor2;
-        if (range[cursor2] === "<" || range[cursor2] === ">") {
-          cursor2++;
-        } else if (!isVersionPrefix(range[cursor2]) && !isVersionStart(range[cursor2])) {
-          cursor2++;
+      while (cursor < range.length) {
+        const matchStart = cursor;
+        if (range[cursor] === "<" || range[cursor] === ">") {
+          cursor++;
+        } else if (!isVersionPrefix(range[cursor]) && !isVersionStart(range[cursor])) {
+          cursor++;
           continue;
         }
-        while (cursor2 < range.length && isVersionPrefix(range[cursor2])) {
-          cursor2++;
+        while (cursor < range.length && isVersionPrefix(range[cursor])) {
+          cursor++;
         }
-        if (!isVersionStart(range[cursor2])) {
+        if (!isVersionStart(range[cursor])) {
           continue;
         }
         const whitespacePosition = findRemovableWhitespaceIndex(range, matchStart);
@@ -1168,7 +1168,7 @@ var require_trim_comparator_whitespace = __commonJS({
           result += range.slice(copyFrom, whitespacePosition);
           copyFrom = whitespacePosition + 1;
         }
-        cursor2 = findVersionEndIndex(range, cursor2, digitRuns);
+        cursor = findVersionEndIndex(range, cursor, digitRuns);
       }
       return result + range.slice(copyFrom);
     };
@@ -2257,11 +2257,11 @@ var require_code = __commonJS({
     exports._CodeOrName = _CodeOrName;
     exports.IDENTIFIER = /^[a-z$_][a-z$_0-9]*$/i;
     var Name = class extends _CodeOrName {
-      constructor(s2) {
+      constructor(s) {
         super();
-        if (!exports.IDENTIFIER.test(s2))
+        if (!exports.IDENTIFIER.test(s))
           throw new Error("CodeGen: name must be a valid identifier");
-        this.str = s2;
+        this.str = s;
       }
       toString() {
         return this.str;
@@ -2275,9 +2275,9 @@ var require_code = __commonJS({
     };
     exports.Name = Name;
     var _Code = class extends _CodeOrName {
-      constructor(code2) {
+      constructor(code) {
         super();
-        this._items = typeof code2 === "string" ? [code2] : code2;
+        this._items = typeof code === "string" ? [code] : code;
       }
       toString() {
         return this.str;
@@ -2290,7 +2290,7 @@ var require_code = __commonJS({
       }
       get str() {
         var _a3;
-        return (_a3 = this._str) !== null && _a3 !== void 0 ? _a3 : this._str = this._items.reduce((s2, c) => `${s2}${c}`, "");
+        return (_a3 = this._str) !== null && _a3 !== void 0 ? _a3 : this._str = this._items.reduce((s, c) => `${s}${c}`, "");
       }
       get names() {
         var _a3;
@@ -2304,13 +2304,13 @@ var require_code = __commonJS({
     exports._Code = _Code;
     exports.nil = new _Code("");
     function _(strs, ...args) {
-      const code2 = [strs[0]];
+      const code = [strs[0]];
       let i = 0;
       while (i < args.length) {
-        addCodeArg(code2, args[i]);
-        code2.push(strs[++i]);
+        addCodeArg(code, args[i]);
+        code.push(strs[++i]);
       }
-      return new _Code(code2);
+      return new _Code(code);
     }
     exports._ = _;
     var plus = new _Code("+");
@@ -2326,13 +2326,13 @@ var require_code = __commonJS({
       return new _Code(expr);
     }
     exports.str = str;
-    function addCodeArg(code2, arg) {
+    function addCodeArg(code, arg) {
       if (arg instanceof _Code)
-        code2.push(...arg._items);
+        code.push(...arg._items);
       else if (arg instanceof Name)
-        code2.push(arg);
+        code.push(arg);
       else
-        code2.push(interpolate(arg));
+        code.push(interpolate(arg));
     }
     exports.addCodeArg = addCodeArg;
     function optimize(expr) {
@@ -2489,9 +2489,9 @@ var require_scope = __commonJS({
           vs = this._values[prefix] = /* @__PURE__ */ new Map();
         }
         vs.set(valueKey, name);
-        const s2 = this._scope[prefix] || (this._scope[prefix] = []);
-        const itemIndex = s2.length;
-        s2[itemIndex] = value.ref;
+        const s = this._scope[prefix] || (this._scope[prefix] = []);
+        const itemIndex = s.length;
+        s[itemIndex] = value.ref;
         name.setValue(value, { property: prefix, itemIndex });
         return name;
       }
@@ -2516,7 +2516,7 @@ var require_scope = __commonJS({
         }, usedValues, getCode);
       }
       _reduceValues(values, valueCode, usedValues = {}, getCode) {
-        let code2 = code_1.nil;
+        let code = code_1.nil;
         for (const prefix in values) {
           const vs = values[prefix];
           if (!vs)
@@ -2529,16 +2529,16 @@ var require_scope = __commonJS({
             let c = valueCode(name);
             if (c) {
               const def = this.opts.es5 ? exports.varKinds.var : exports.varKinds.const;
-              code2 = (0, code_1._)`${code2}${def} ${name} = ${c};${this.opts._n}`;
+              code = (0, code_1._)`${code}${def} ${name} = ${c};${this.opts._n}`;
             } else if (c = getCode === null || getCode === void 0 ? void 0 : getCode(name)) {
-              code2 = (0, code_1._)`${code2}${c}${this.opts._n}`;
+              code = (0, code_1._)`${code}${c}${this.opts._n}`;
             } else {
               throw new ValueError(name);
             }
             nameSet.set(name, UsedValueState.Completed);
           });
         }
-        return code2;
+        return code;
       }
     };
     exports.ValueScope = ValueScope;
@@ -2698,9 +2698,9 @@ var require_codegen = __commonJS({
       }
     };
     var AnyCode = class extends Node {
-      constructor(code2) {
+      constructor(code) {
         super();
-        this.code = code2;
+        this.code = code;
       }
       render({ _n }) {
         return `${this.code};` + _n;
@@ -2722,7 +2722,7 @@ var require_codegen = __commonJS({
         this.nodes = nodes;
       }
       render(opts) {
-        return this.nodes.reduce((code2, n) => code2 + n.render(opts), "");
+        return this.nodes.reduce((code, n) => code + n.render(opts), "");
       }
       optimizeNodes() {
         const { nodes } = this;
@@ -2770,10 +2770,10 @@ var require_codegen = __commonJS({
         this.condition = condition;
       }
       render(opts) {
-        let code2 = `if(${this.condition})` + super.render(opts);
+        let code = `if(${this.condition})` + super.render(opts);
         if (this.else)
-          code2 += "else " + this.else.render(opts);
-        return code2;
+          code += "else " + this.else.render(opts);
+        return code;
       }
       optimizeNodes() {
         super.optimizeNodes();
@@ -2894,12 +2894,12 @@ var require_codegen = __commonJS({
     Return.kind = "return";
     var Try = class extends BlockNode {
       render(opts) {
-        let code2 = "try" + super.render(opts);
+        let code = "try" + super.render(opts);
         if (this.catch)
-          code2 += this.catch.render(opts);
+          code += this.catch.render(opts);
         if (this.finally)
-          code2 += this.finally.render(opts);
-        return code2;
+          code += this.finally.render(opts);
+        return code;
       }
       optimizeNodes() {
         var _a3, _b;
@@ -3016,18 +3016,18 @@ var require_codegen = __commonJS({
       }
       // returns code for object literal for the passed argument list of key-value pairs
       object(...keyValues) {
-        const code2 = ["{"];
+        const code = ["{"];
         for (const [key, value] of keyValues) {
-          if (code2.length > 1)
-            code2.push(",");
-          code2.push(key);
+          if (code.length > 1)
+            code.push(",");
+          code.push(key);
           if (key !== value || this.opts.es5) {
-            code2.push(":");
-            (0, code_1.addCodeArg)(code2, value);
+            code.push(":");
+            (0, code_1.addCodeArg)(code, value);
           }
         }
-        code2.push("}");
-        return new code_1._Code(code2);
+        code.push("}");
+        return new code_1._Code(code);
       }
       // `if` clause (or statement if `thenBody` and, optionally, `elseBody` are passed)
       if(condition, thenBody, elseBody) {
@@ -5346,22 +5346,22 @@ var require_utils = __commonJS({
     }
     function stringArrayToHexStripped(input2) {
       let acc = "";
-      let code2 = 0;
+      let code = 0;
       let i = 0;
       for (i = 0; i < input2.length; i++) {
-        code2 = input2[i].charCodeAt(0);
-        if (code2 === 48) {
+        code = input2[i].charCodeAt(0);
+        if (code === 48) {
           continue;
         }
-        if (!(code2 >= 48 && code2 <= 57 || code2 >= 65 && code2 <= 70 || code2 >= 97 && code2 <= 102)) {
+        if (!(code >= 48 && code <= 57 || code >= 65 && code <= 70 || code >= 97 && code <= 102)) {
           return "";
         }
         acc += input2[i];
         break;
       }
       for (i += 1; i < input2.length; i++) {
-        code2 = input2[i].charCodeAt(0);
-        if (!(code2 >= 48 && code2 <= 57 || code2 >= 65 && code2 <= 70 || code2 >= 97 && code2 <= 102)) {
+        code = input2[i].charCodeAt(0);
+        if (!(code >= 48 && code <= 57 || code >= 65 && code <= 70 || code >= 97 && code <= 102)) {
           return "";
         }
         acc += input2[i];
@@ -5634,15 +5634,15 @@ var require_utils = __commonJS({
         if (isPathCharacter(ch)) {
           output2 += ch;
         } else {
-          const code2 = input2.charCodeAt(i);
-          if (code2 < 128) {
-            output2 += isEscapeSafe(code2) ? ch : BYTE_HEX[code2];
-          } else if (code2 < 55296 || code2 > 57343) {
-            output2 += percentEncodeNonAscii(code2);
-          } else if (code2 <= 56319 && i + 1 < input2.length) {
+          const code = input2.charCodeAt(i);
+          if (code < 128) {
+            output2 += isEscapeSafe(code) ? ch : BYTE_HEX[code];
+          } else if (code < 55296 || code > 57343) {
+            output2 += percentEncodeNonAscii(code);
+          } else if (code <= 56319 && i + 1 < input2.length) {
             const low = input2.charCodeAt(i + 1);
             if (low >= 56320 && low <= 57343) {
-              output2 += percentEncodeNonAscii(65536 + (code2 - 55296 << 10) + (low - 56320));
+              output2 += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
               i++;
             } else {
               output2 += percentEncodeNonAscii(65533);
@@ -5673,15 +5673,15 @@ var require_utils = __commonJS({
         if (isPathCharacter(ch) && (ch !== ":" || !firstSegment)) {
           output2 += ch;
         } else {
-          const code2 = input2.charCodeAt(i);
-          if (code2 < 128) {
-            output2 += BYTE_HEX[code2];
-          } else if (code2 < 55296 || code2 > 57343) {
-            output2 += percentEncodeNonAscii(code2);
-          } else if (code2 <= 56319 && i + 1 < input2.length) {
+          const code = input2.charCodeAt(i);
+          if (code < 128) {
+            output2 += BYTE_HEX[code];
+          } else if (code < 55296 || code > 57343) {
+            output2 += percentEncodeNonAscii(code);
+          } else if (code <= 56319 && i + 1 < input2.length) {
             const low = input2.charCodeAt(i + 1);
             if (low >= 56320 && low <= 57343) {
-              output2 += percentEncodeNonAscii(65536 + (code2 - 55296 << 10) + (low - 56320));
+              output2 += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
               i++;
             } else {
               output2 += percentEncodeNonAscii(65533);
@@ -5708,15 +5708,15 @@ var require_utils = __commonJS({
         if (isAllowed(ch)) {
           output2 += ch;
         } else {
-          const code2 = input2.charCodeAt(i);
-          if (code2 < 128) {
-            output2 += BYTE_HEX[code2];
-          } else if (code2 < 55296 || code2 > 57343) {
-            output2 += percentEncodeNonAscii(code2);
-          } else if (code2 <= 56319 && i + 1 < input2.length) {
+          const code = input2.charCodeAt(i);
+          if (code < 128) {
+            output2 += BYTE_HEX[code];
+          } else if (code < 55296 || code > 57343) {
+            output2 += percentEncodeNonAscii(code);
+          } else if (code <= 56319 && i + 1 < input2.length) {
             const low = input2.charCodeAt(i + 1);
             if (low >= 56320 && low <= 57343) {
-              output2 += percentEncodeNonAscii(65536 + (code2 - 55296 << 10) + (low - 56320));
+              output2 += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
               i++;
             } else {
               output2 += percentEncodeNonAscii(65533);
@@ -5761,15 +5761,15 @@ var require_utils = __commonJS({
         if (isQueryFragmentCharacter(ch)) {
           output2 += ch;
         } else {
-          const code2 = input2.charCodeAt(i);
-          if (code2 < 128) {
-            output2 += isEscapeSafe(code2) ? ch : BYTE_HEX[code2];
-          } else if (code2 < 55296 || code2 > 57343) {
-            output2 += percentEncodeNonAscii(code2);
-          } else if (code2 <= 56319 && i + 1 < input2.length) {
+          const code = input2.charCodeAt(i);
+          if (code < 128) {
+            output2 += isEscapeSafe(code) ? ch : BYTE_HEX[code];
+          } else if (code < 55296 || code > 57343) {
+            output2 += percentEncodeNonAscii(code);
+          } else if (code <= 56319 && i + 1 < input2.length) {
             const low = input2.charCodeAt(i + 1);
             if (low >= 56320 && low <= 57343) {
-              output2 += percentEncodeNonAscii(65536 + (code2 - 55296 << 10) + (low - 56320));
+              output2 += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
               i++;
             } else {
               output2 += percentEncodeNonAscii(65533);
@@ -6232,17 +6232,17 @@ var require_fast_uri = __commonJS({
         }
       }
       if (component.path !== void 0) {
-        let s2 = component.path;
+        let s = component.path;
         if (!options.absolutePath && (!schemeHandler || !schemeHandler.absolutePath)) {
-          s2 = schemelessReference && s2[0] !== "/" ? removeDotSegmentsRelative(s2) : removeDotSegments(s2);
+          s = schemelessReference && s[0] !== "/" ? removeDotSegmentsRelative(s) : removeDotSegments(s);
         }
         if (schemelessReference) {
-          s2 = serializePathEncoding(s2, true);
+          s = serializePathEncoding(s, true);
         }
-        if (authority === void 0 && s2[0] === "/" && s2[1] === "/") {
-          s2 = "/%2F" + s2.slice(2);
+        if (authority === void 0 && s[0] === "/" && s[1] === "/") {
+          s = "/%2F" + s.slice(2);
         }
-        uriTokens.push(s2);
+        uriTokens.push(s);
       }
       if (component.query !== void 0) {
         uriTokens.push("?", encodeQuery(component.query));
@@ -6584,17 +6584,17 @@ var require_core = __commonJS({
     var MAX_EXPRESSION = 200;
     function requiredOptions(o) {
       var _a3, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0;
-      const s2 = o.strict;
+      const s = o.strict;
       const _optz = (_a3 = o.code) === null || _a3 === void 0 ? void 0 : _a3.optimize;
       const optimize = _optz === true || _optz === void 0 ? 1 : _optz || 0;
       const regExp = (_c = (_b = o.code) === null || _b === void 0 ? void 0 : _b.regExp) !== null && _c !== void 0 ? _c : defaultRegExp;
       const uriResolver = (_d = o.uriResolver) !== null && _d !== void 0 ? _d : uri_1.default;
       return {
-        strictSchema: (_f = (_e = o.strictSchema) !== null && _e !== void 0 ? _e : s2) !== null && _f !== void 0 ? _f : true,
-        strictNumbers: (_h = (_g = o.strictNumbers) !== null && _g !== void 0 ? _g : s2) !== null && _h !== void 0 ? _h : true,
-        strictTypes: (_k = (_j = o.strictTypes) !== null && _j !== void 0 ? _j : s2) !== null && _k !== void 0 ? _k : "log",
-        strictTuples: (_m = (_l = o.strictTuples) !== null && _l !== void 0 ? _l : s2) !== null && _m !== void 0 ? _m : "log",
-        strictRequired: (_p = (_o = o.strictRequired) !== null && _o !== void 0 ? _o : s2) !== null && _p !== void 0 ? _p : false,
+        strictSchema: (_f = (_e = o.strictSchema) !== null && _e !== void 0 ? _e : s) !== null && _f !== void 0 ? _f : true,
+        strictNumbers: (_h = (_g = o.strictNumbers) !== null && _g !== void 0 ? _g : s) !== null && _h !== void 0 ? _h : true,
+        strictTypes: (_k = (_j = o.strictTypes) !== null && _j !== void 0 ? _j : s) !== null && _k !== void 0 ? _k : "log",
+        strictTuples: (_m = (_l = o.strictTuples) !== null && _l !== void 0 ? _l : s) !== null && _m !== void 0 ? _m : "log",
+        strictRequired: (_p = (_o = o.strictRequired) !== null && _o !== void 0 ? _o : s) !== null && _p !== void 0 ? _p : false,
         code: o.code ? { ...o.code, optimize, regExp } : { optimize, regExp },
         loopRequired: (_q = o.loopRequired) !== null && _q !== void 0 ? _q : MAX_EXPRESSION,
         loopEnum: (_r = o.loopEnum) !== null && _r !== void 0 ? _r : MAX_EXPRESSION,
@@ -8727,8 +8727,8 @@ var require_format = __commonJS({
             }
           }
           function getFormat(fmtDef) {
-            const code2 = fmtDef instanceof RegExp ? (0, codegen_1.regexpCode)(fmtDef) : opts.code.formats ? (0, codegen_1._)`${opts.code.formats}${(0, codegen_1.getProperty)(schema)}` : void 0;
-            const fmt = gen.scopeValue("formats", { key: schema, ref: fmtDef, code: code2 });
+            const code = fmtDef instanceof RegExp ? (0, codegen_1.regexpCode)(fmtDef) : opts.code.formats ? (0, codegen_1._)`${opts.code.formats}${(0, codegen_1.getProperty)(schema)}` : void 0;
+            const fmt = gen.scopeValue("formats", { key: schema, ref: fmtDef, code });
             if (typeof fmtDef == "object" && !(fmtDef instanceof RegExp)) {
               return [fmtDef.type || "string", fmtDef.validate, (0, codegen_1._)`${fmt}.validate`];
             }
@@ -9772,9 +9772,9 @@ function buildHelp(command, positional, flags, description) {
   if (description) {
     lines.push("", description);
   }
-  const describedArgs = positional.filter((s2) => s2.description);
+  const describedArgs = positional.filter((s) => s.description);
   const flagSpecs = flags ?? [];
-  const labelWidth = Math.max(0, ...describedArgs.map((s2) => s2.name.length), ...flagSpecs.map((s2) => s2.name.length + 2));
+  const labelWidth = Math.max(0, ...describedArgs.map((s) => s.name.length), ...flagSpecs.map((s) => s.name.length + 2));
   if (describedArgs.length > 0) {
     lines.push("", "Arguments:");
     for (const spec of describedArgs) {
@@ -9861,9 +9861,9 @@ function parseArgs(opts) {
     parsedFlags[spec.name] = spec.format === "number" ? Number(value) : value;
     i += 1;
   }
-  const hasVariadic = opts.positional.some((s2) => s2.variadic);
-  const requiredCount = opts.positional.filter((s2) => s2.required !== false && !s2.variadic).length;
-  const requiredVariadicMin = opts.positional.some((s2) => s2.variadic && s2.required !== false) ? 1 : 0;
+  const hasVariadic = opts.positional.some((s) => s.variadic);
+  const requiredCount = opts.positional.filter((s) => s.required !== false && !s.variadic).length;
+  const requiredVariadicMin = opts.positional.some((s) => s.variadic && s.required !== false) ? 1 : 0;
   const minArgs = requiredCount + requiredVariadicMin;
   const maxArgs = hasVariadic ? Infinity : opts.positional.length;
   if (positionalTokens.length < minArgs) {
@@ -13970,12 +13970,12 @@ function isIso7064Mod97(iban3) {
   let remainder = 0;
   const len = iban3.length;
   for (let i = 4; i < len; i++) {
-    const code2 = iban3.charCodeAt(i);
-    remainder = (code2 >= 65 ? remainder * 100 + (code2 - 55) : remainder * 10 + (code2 - 48)) % 97;
+    const code = iban3.charCodeAt(i);
+    remainder = (code >= 65 ? remainder * 100 + (code - 55) : remainder * 10 + (code - 48)) % 97;
   }
   for (let i = 0; i < 4; i++) {
-    const code2 = iban3.charCodeAt(i);
-    remainder = (code2 >= 65 ? remainder * 100 + (code2 - 55) : remainder * 10 + (code2 - 48)) % 97;
+    const code = iban3.charCodeAt(i);
+    remainder = (code >= 65 ? remainder * 100 + (code - 55) : remainder * 10 + (code - 48)) % 97;
   }
   return remainder === 1;
 }
@@ -15738,7 +15738,7 @@ function partPattern(schema) {
   if (def.options) {
     const sources = def.options.map(partPattern);
     if (sources.every(Boolean))
-      return `^(${sources.map((s2) => cleanRegex(s2)).join("|")})$`;
+      return `^(${sources.map((s) => cleanRegex(s)).join("|")})$`;
   }
   return leafPattern(schema);
 }
@@ -23921,12 +23921,12 @@ function compileFn(schema, options) {
   doc.write(outputAccessor === null ? `return true;` : `return ${outputAccessor};`);
   const constantNames = ["INVALID", ...ctx.constants.keys()];
   const constantValues = [INVALID, ...ctx.constants.values()];
-  const code2 = doc.content.join("\n");
+  const code = doc.content.join("\n");
   const fullCode = options?.debug ? constantNames.length > 0 ? `// Constants: ${constantNames.join(", ")}
-${code2}` : code2 : "";
+${code}` : code : "";
   const F = Function;
   const factoryCode = `return (input) => {
-${code2}
+${code}
 }`;
   let fn;
   try {
@@ -30267,12 +30267,12 @@ function convertSchema(schema, ctx) {
   let baseSchema = convertBaseSchema(schema, ctx);
   const hasExplicitType = schema.type || schema.enum !== void 0 || schema.const !== void 0;
   if (schema.anyOf && Array.isArray(schema.anyOf)) {
-    const options = schema.anyOf.map((s2) => convertSchema(s2, ctx));
+    const options = schema.anyOf.map((s) => convertSchema(s, ctx));
     const anyOfUnion = z.union(options);
     baseSchema = hasExplicitType ? z.intersection(baseSchema, anyOfUnion) : anyOfUnion;
   }
   if (schema.oneOf && Array.isArray(schema.oneOf)) {
-    const options = schema.oneOf.map((s2) => convertSchema(s2, ctx));
+    const options = schema.oneOf.map((s) => convertSchema(s, ctx));
     const oneOfUnion = z.xor(options);
     baseSchema = hasExplicitType ? z.intersection(baseSchema, oneOfUnion) : oneOfUnion;
   }
@@ -30372,24 +30372,24 @@ function visit(schema, fnOrHandlers) {
     return h ? h(node2, rewritten) : node2;
   };
   const cache = /* @__PURE__ */ new Map();
-  function run2(s2) {
-    const cached2 = cache.get(s2);
+  function run2(s) {
+    const cached2 = cache.get(s);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
         type: "lazy",
-        getter: () => cache.get(s2)
+        getter: () => cache.get(s)
       });
     }
     if (cached2 !== void 0)
       return cached2;
-    cache.set(s2, RESOLVING);
-    const inner = mapInner(s2);
-    const mapped = fn(inner, inner !== s2);
-    cache.set(s2, mapped);
+    cache.set(s, RESOLVING);
+    const inner = mapInner(s);
+    const mapped = fn(inner, inner !== s);
+    cache.set(s, mapped);
     return mapped;
   }
-  function mapInner(s2) {
-    const def = s2._zod.def;
+  function mapInner(s) {
+    const def = s._zod.def;
     const kind = def.type;
     switch (kind) {
       case "object": {
@@ -30409,11 +30409,11 @@ function visit(schema, fnOrHandlers) {
           if (newCatchall !== def.catchall)
             changed = true;
         }
-        return changed ? clone(s2, { ...def, shape: newShape, catchall: newCatchall }) : s2;
+        return changed ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
       }
       case "array": {
         const mapped = run2(def.element);
-        return mapped === def.element ? s2 : clone(s2, { ...def, element: mapped });
+        return mapped === def.element ? s : clone(s, { ...def, element: mapped });
       }
       case "tuple": {
         const oldItems = def.items;
@@ -30431,17 +30431,17 @@ function visit(schema, fnOrHandlers) {
           if (newRest !== def.rest)
             changed = true;
         }
-        return changed ? clone(s2, { ...def, items: newItems, rest: newRest }) : s2;
+        return changed ? clone(s, { ...def, items: newItems, rest: newRest }) : s;
       }
       case "record":
       case "map": {
         const newKey = run2(def.keyType);
         const newVal = run2(def.valueType);
-        return newKey === def.keyType && newVal === def.valueType ? s2 : clone(s2, { ...def, keyType: newKey, valueType: newVal });
+        return newKey === def.keyType && newVal === def.valueType ? s : clone(s, { ...def, keyType: newKey, valueType: newVal });
       }
       case "set": {
         const newVal = run2(def.valueType);
-        return newVal === def.valueType ? s2 : clone(s2, { ...def, valueType: newVal });
+        return newVal === def.valueType ? s : clone(s, { ...def, valueType: newVal });
       }
       case "union": {
         const oldOptions = def.options;
@@ -30453,12 +30453,12 @@ function visit(schema, fnOrHandlers) {
             changed = true;
           newOptions.push(mapped);
         }
-        return changed ? clone(s2, { ...def, options: newOptions }) : s2;
+        return changed ? clone(s, { ...def, options: newOptions }) : s;
       }
       case "intersection": {
         const newLeft = run2(def.left);
         const newRight = run2(def.right);
-        return newLeft === def.left && newRight === def.right ? s2 : clone(s2, { ...def, left: newLeft, right: newRight });
+        return newLeft === def.left && newRight === def.right ? s : clone(s, { ...def, left: newLeft, right: newRight });
       }
       case "optional":
       case "nullable":
@@ -30470,22 +30470,22 @@ function visit(schema, fnOrHandlers) {
       case "promise":
       case "success": {
         const newInner = run2(def.innerType);
-        return newInner === def.innerType ? s2 : clone(s2, { ...def, innerType: newInner });
+        return newInner === def.innerType ? s : clone(s, { ...def, innerType: newInner });
       }
       case "pipe": {
         const newIn = run2(def.in);
         const newOut = run2(def.out);
-        return newIn === def.in && newOut === def.out ? s2 : clone(s2, { ...def, in: newIn, out: newOut });
+        return newIn === def.in && newOut === def.out ? s : clone(s, { ...def, in: newIn, out: newOut });
       }
       case "function": {
         const newInput = run2(def.input);
         const newOutput = run2(def.output);
-        return newInput === def.input && newOutput === def.output ? s2 : clone(s2, { ...def, input: newInput, output: newOutput });
+        return newInput === def.input && newOutput === def.output ? s : clone(s, { ...def, input: newInput, output: newOutput });
       }
       case "lazy": {
         const original = def.getter;
         const { _cachedInner, ...rest } = def;
-        return clone(s2, { ...rest, getter: () => run2(original()) });
+        return clone(s, { ...rest, getter: () => run2(original()) });
       }
       // A leaf by choice: `parts` are regex fragments, not data positions.
       case "template_literal":
@@ -30509,10 +30509,10 @@ function visit(schema, fnOrHandlers) {
       case "file":
       case "transform":
       case "custom":
-        return s2;
+        return s;
       default: {
         kind;
-        return s2;
+        return s;
       }
     }
   }
@@ -30522,11 +30522,11 @@ function visit(schema, fnOrHandlers) {
 // _target/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/deep-partial.js
 function deepPartial(schema) {
   return visit(schema, {
-    object: (s2) => s2.partial(),
+    object: (s) => s.partial(),
     // Every partialed option now admits `undefined`, which the constructor rejects as a duplicate.
-    union: (s2) => {
-      const def = s2._zod.def;
-      return def.discriminator === void 0 ? s2 : union(def.options);
+    union: (s) => {
+      const def = s._zod.def;
+      return def.discriminator === void 0 ? s : union(def.options);
     }
   });
 }
@@ -30546,18 +30546,18 @@ function inSide(def) {
 }
 function input(schema) {
   return visit(schema, {
-    pipe: (s2) => inSide(s2._zod.def),
+    pipe: (s) => inSide(s._zod.def),
     // A default value belongs to the output side, so a rewritten inner type leaves it stranded. `.default()` widens the declared input type with `undefined`, and `optional` is what carries that across.
-    default: (s2, rewritten) => rewritten ? optional(s2._zod.def.innerType) : s2,
+    default: (s, rewritten) => rewritten ? optional(s._zod.def.innerType) : s,
     // A catch value is output-side too, but `.catch()` leaves the declared input type alone, so the inner schema stands on its own.
-    catch: (s2, rewritten) => rewritten ? s2._zod.def.innerType : s2
+    catch: (s, rewritten) => rewritten ? s._zod.def.innerType : s
   });
 }
 function output(schema) {
   return visit(schema, {
-    pipe: (s2) => outSide(s2._zod.def),
+    pipe: (s) => outSide(s._zod.def),
     // A prefault value is fed through the schema, which makes it input-side, so a rewritten inner type leaves it stranded.
-    prefault: (s2, rewritten) => rewritten ? s2._zod.def.innerType : s2
+    prefault: (s, rewritten) => rewritten ? s._zod.def.innerType : s
   });
 }
 
@@ -30973,10 +30973,10 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.89.8",
-  python: "0.90.10",
-  ruby: "0.88.2",
-  go: "0.88.2"
+  typescript: "0.89.9",
+  python: "0.90.11",
+  ruby: "0.88.3",
+  go: "0.88.3"
 };
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/installedSdk.js
@@ -31649,50 +31649,50 @@ function printSdkStatus(statuses) {
     console.log("\nSDK: no Bitfab SDK detected in the current directory.");
     return;
   }
-  const outdated = statuses.filter((s2) => s2.updateAvailable && s2.latest);
-  const upToDate = statuses.filter((s2) => !s2.updateAvailable);
-  const needsAgent = statuses.filter((s2) => s2.remoteCheckFailed);
+  const outdated = statuses.filter((s) => s.updateAvailable && s.latest);
+  const upToDate = statuses.filter((s) => !s.updateAvailable);
+  const needsAgent = statuses.filter((s) => s.remoteCheckFailed);
   console.log("\nSDK status:");
   console.log("<bitfab-sdk-status>");
-  for (const s2 of statuses) {
+  for (const s of statuses) {
     console.log(JSON.stringify({
-      workspacePath: s2.workspacePath,
-      language: s2.language,
-      packageName: s2.packageName,
-      declaredVersion: s2.declaredVersion,
-      resolvedVersion: s2.resolvedVersion,
-      current: s2.current,
-      latest: s2.latest,
-      latestSource: s2.latestSource,
-      remoteCheckFailed: s2.remoteCheckFailed,
-      updateAvailable: s2.updateAvailable,
-      renameFrom: s2.renameFrom,
-      deprecated: s2.deprecated,
-      manifestPath: s2.manifestPath,
-      lockfilePath: s2.lockfilePath
+      workspacePath: s.workspacePath,
+      language: s.language,
+      packageName: s.packageName,
+      declaredVersion: s.declaredVersion,
+      resolvedVersion: s.resolvedVersion,
+      current: s.current,
+      latest: s.latest,
+      latestSource: s.latestSource,
+      remoteCheckFailed: s.remoteCheckFailed,
+      updateAvailable: s.updateAvailable,
+      renameFrom: s.renameFrom,
+      deprecated: s.deprecated,
+      manifestPath: s.manifestPath,
+      lockfilePath: s.lockfilePath
     }));
   }
   console.log("</bitfab-sdk-status>");
-  for (const s2 of upToDate) {
-    const v = s2.current ?? s2.latest ?? "unknown";
-    const suffix = s2.remoteCheckFailed ? " (baked check only)" : "";
-    const prefix = s2.workspacePath && s2.workspacePath !== "." ? `${s2.workspacePath} ` : "";
-    console.log(`  ${prefix}${s2.language} (${s2.packageName}) v${v} - up to date${suffix}`);
+  for (const s of upToDate) {
+    const v = s.current ?? s.latest ?? "unknown";
+    const suffix = s.remoteCheckFailed ? " (baked check only)" : "";
+    const prefix = s.workspacePath && s.workspacePath !== "." ? `${s.workspacePath} ` : "";
+    console.log(`  ${prefix}${s.language} (${s.packageName}) v${v} - up to date${suffix}`);
   }
   if (outdated.length > 0) {
     console.log("\nSDK updates available:");
-    for (const s2 of outdated) {
-      const suffix = s2.latestSource === "baked" ? " (baked check)" : "";
-      console.log(`  ${formatSdkUpdateLine(s2)}${suffix}`);
+    for (const s of outdated) {
+      const suffix = s.latestSource === "baked" ? " (baked check)" : "";
+      console.log(`  ${formatSdkUpdateLine(s)}${suffix}`);
     }
     console.log("\nRun the Bitfab update skill to apply SDK updates with the correct package manager.");
   }
   if (needsAgent.length > 0) {
     console.log("\nRemote registry lookup failed for some SDKs: the update skill should run the package manager's native outdated command (e.g. `pnpm outdated @bitfab/sdk`, `pip list --outdated`, `bundle outdated bitfab`) to determine the true latest.");
   }
-  const deprecated = statuses.filter((s2) => s2.deprecated);
+  const deprecated = statuses.filter((s) => s.deprecated);
   if (deprecated.length > 0) {
-    console.log('\nThe "bitfab" package has been renamed to "@bitfab/sdk". Remove bitfab from your dependencies' + (deprecated.some((s2) => s2.packageName === "bitfab") ? " and install @bitfab/sdk instead." : "."));
+    console.log('\nThe "bitfab" package has been renamed to "@bitfab/sdk". Remove bitfab from your dependencies' + (deprecated.some((s) => s.packageName === "bitfab") ? " and install @bitfab/sdk instead." : "."));
   }
 }
 function parseUpdateMode(raw) {
@@ -31755,7 +31755,7 @@ import os8 from "node:os";
 import path9 from "node:path";
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/skills.js
-var BITFAB_SKILLS = ["setup", "assistant", "update"];
+var BITFAB_SKILLS = ["update"];
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/hooks/skillDetection.js
 var SKILL_PATTERN = new RegExp(`^\\s*[/$]?bitfab[:-](?<skill>${BITFAB_SKILLS.join("|")})(?=\\s|$)`, "i");
@@ -32487,7 +32487,7 @@ async function collectSessionStartMessages(currentVersion, platform, pluginRoot,
     }
   }
   try {
-    const outdated = checkForSdkUpdatesOffline(process.cwd()).filter((s2) => s2.updateAvailable && s2.latest);
+    const outdated = checkForSdkUpdatesOffline(process.cwd()).filter((s) => s.updateAvailable && s.latest);
     if (outdated.length > 0) {
       const lines = [
         `${prefix} SDK update${outdated.length > 1 ? "s" : ""} available:`
@@ -32958,12 +32958,12 @@ var ParseStatus = class _ParseStatus {
   }
   static mergeArray(status, results) {
     const arrayValue = [];
-    for (const s2 of results) {
-      if (s2.status === "aborted")
+    for (const s of results) {
+      if (s.status === "aborted")
         return INVALID2;
-      if (s2.status === "dirty")
+      if (s.status === "dirty")
         status.dirty();
-      arrayValue.push(s2.value);
+      arrayValue.push(s.value);
     }
     return { status: status.value, value: arrayValue };
   }
@@ -36489,8 +36489,8 @@ function object2(shape, params) {
 }
 
 // _target/node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_@cfworker+json-schema@4.1.6_supports-color@8.1.1_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
-function isZ4Schema(s2) {
-  const schema = s2;
+function isZ4Schema(s) {
+  const schema = s;
   return !!schema._zod;
 }
 function objectFromShape(shape) {
@@ -36498,7 +36498,7 @@ function objectFromShape(shape) {
   if (values.length === 0)
     return object2({});
   const allV4 = values.every(isZ4Schema);
-  const allV3 = values.every((s2) => !isZ4Schema(s2));
+  const allV3 = values.every((s) => !isZ4Schema(s));
   if (allV4)
     return object2(shape);
   if (allV3)
@@ -38149,23 +38149,23 @@ var ServerResultSchema = union([
   CreateTaskResultSchema
 ]);
 var McpError = class _McpError extends Error {
-  constructor(code2, message, data) {
-    super(`MCP error ${code2}: ${message}`);
-    this.code = code2;
+  constructor(code, message, data) {
+    super(`MCP error ${code}: ${message}`);
+    this.code = code;
     this.data = data;
     this.name = "McpError";
   }
   /**
    * Factory method to create the appropriate error type based on the error code and data
    */
-  static fromError(code2, message, data) {
-    if (code2 === ErrorCode.UrlElicitationRequired && data) {
+  static fromError(code, message, data) {
+    if (code === ErrorCode.UrlElicitationRequired && data) {
       const errorData = data;
       if (errorData.elicitations) {
         return new UrlElicitationRequiredError(errorData.elicitations, message);
       }
     }
-    return new _McpError(code2, message, data);
+    return new _McpError(code, message, data);
   }
 };
 var UrlElicitationRequiredError = class extends McpError {
@@ -40461,8 +40461,8 @@ var Protocol = class {
           }
         }
       },
-      listTasks: (cursor2) => {
-        return taskStore.listTasks(cursor2, sessionId);
+      listTasks: (cursor) => {
+        return taskStore.listTasks(cursor, sessionId);
       }
     };
   }
@@ -40752,8 +40752,8 @@ var ExperimentalServerTasks = class {
    *
    * @experimental
    */
-  async listTasks(cursor2, options) {
-    return this._server.listTasks(cursor2 ? { cursor: cursor2 } : void 0, options);
+  async listTasks(cursor, options) {
+    return this._server.listTasks(cursor ? { cursor } : void 0, options);
   }
   /**
    * Cancels a running task.
@@ -43686,6 +43686,9 @@ function createBitfabToolHandlers(platform, getConfig2, pluginVersion) {
   return { proxy, handlers, retiredHandlers };
 }
 
+// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/setupDocs.js
+var SETUP_DOCS_URL = "https://docs.bitfab.ai/setup.md";
+
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/mcpInstructions.js
 function buildMcpInstructions(platform) {
   return renderMcpInstructions(platform);
@@ -43697,7 +43700,7 @@ There is no special command for this work: use these tools and the SDK's command
 
 Running the agent against the current code:
 - The SDK's scenario runner, \`bitfab-run-scenarios\`, runs traces and scenarios on the current code. Older SDKs call it \`bitfab-replay\`.
-- It needs a replay registry (\`scripts/replayRegistry.*\`, \`scripts/replay_registry.*\`, or \`cmd/registry/main.go\`); \`${platform.setupHint}\` creates one if missing.
+- It needs a replay registry (\`scripts/replayRegistry.*\`, \`scripts/replay_registry.*\`, or \`cmd/registry/main.go\`); if missing, write one: ${SETUP_DOCS_URL}
 - Run it from the project directory: \`pnpm exec bitfab-run-scenarios --registry <registry-path> <trace-function-key> --dataset-id <dataset-id>\`, with \`uv run\` or \`poetry run\` (Python) or \`bundle exec\` (Ruby) in place of \`pnpm exec\`. Go: \`go run ./cmd/registry <trace-function-key> ...\`.
 - Every replay needs \`--code-change\`: \`working-tree\`, \`last-branch\`, \`default-branch\`, \`ref\` with \`--code-change-base <branch|sha>\`, \`skip\`, or \`manual\` with \`--code-change-file <path>\`. Ask if unclear.
 - \`--trace-ids <id>,<id>\` replays specific traces; with \`--dataset-id\`, as a subset of that dataset. \`--attempts <n>\` repeats each trace. \`--cloud\` runs it on GitHub Actions. \`--help\` lists every option.
@@ -43732,7 +43735,7 @@ Scenarios no trace shows yet:
 
 Datasets (traces replayed together): ${listDatasets.name}, ${saveDataset.name}, ${addTracesToDataset.name}.
 
-Use \`${platform.setupHint}\` to instrument code, set up replay or cloud replay, log in, or switch organization. Use \`${platform.updateHint}\` to update the plugin or SDK.`;
+To instrument code, check tracing, set up replay, or log in, follow that same page. Use \`${platform.updateHint}\` to update the plugin or SDK.`;
 }
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/mcpServer.js
@@ -43763,5285 +43766,6 @@ import { promisify } from "node:util";
 var run = promisify(execFile2);
 var CODEX_IDLE_STOP_MS = 24 * 60 * 6e4;
 var ROLLOUT_TAIL_BYTES = 256 * 1024;
-
-// _target/node_modules/.pnpm/@agent-flows+core@0.1.2_zod@4.6.7/node_modules/@agent-flows/core/dist/commands.js
-function defineCommandCatalog(catalog) {
-  return {
-    defineCommands(defs) {
-      const out = {};
-      for (const [flowCommandId, def] of Object.entries(defs)) {
-        const catalogId = def.command ?? flowCommandId;
-        const entry = catalog[catalogId];
-        if (entry === void 0) {
-          throw new Error(`Flow command "${flowCommandId}" references unknown command "${catalogId}"`);
-        }
-        out[flowCommandId] = {
-          file: entry.file,
-          description: def.description,
-          ...def.args === void 0 ? {} : { args: def.args }
-        };
-      }
-      return out;
-    }
-  };
-}
-
-// _target/node_modules/.pnpm/@agent-flows+core@0.1.2_zod@4.6.7/node_modules/@agent-flows/core/dist/schema.js
-var StepIdRef = external_exports.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, {
-  message: "Step references must use the form 'phase-id/step-id'"
-});
-var StepLocalId = external_exports.string().regex(/^[a-z0-9-]+$/);
-var PhaseId = external_exports.string().regex(/^[a-z0-9-]+$/);
-function resolvePerTarget(value, target) {
-  if (typeof value !== "object" || value === null) {
-    return value;
-  }
-  const map2 = value;
-  return map2[target] ?? map2.default;
-}
-function resolveTargetableString(value, target, label) {
-  const resolved = resolvePerTarget(value, target);
-  if (resolved === void 0) {
-    throw new Error(`Per-target value missing for ${target}: ${label}`);
-  }
-  return resolved;
-}
-var MODE_SECTION_RE = /\{\{([#^])mode:([a-z0-9-]+)\}\}/g;
-var MODE_SECTION_CLOSE_RE = /\{\{\/mode:([a-z0-9-]+)\}\}/g;
-var TOOL_PLACEHOLDER_RE = /\{\{tool:([a-zA-Z][a-zA-Z0-9_-]*)\}\}/g;
-var COMMAND_PLACEHOLDER_RE = /\{\{command:([a-zA-Z][a-zA-Z0-9_-]*)\}\}/g;
-var TABLE_PLACEHOLDER_RE = /\{\{(table|list):([a-zA-Z][a-zA-Z0-9_-]*):([a-zA-Z0-9_,-]+)\}\}/g;
-var NextRef = StepIdRef.nullable();
-var ByModeNext = external_exports.object({
-  byMode: external_exports.record(external_exports.string(), NextRef)
-});
-var Next = external_exports.union([NextRef, ByModeNext]);
-var EmitLabel = external_exports.union([
-  external_exports.string(),
-  external_exports.object({
-    displayName: external_exports.string(),
-    action: external_exports.enum(["started", "completed"])
-  })
-]);
-var BranchOption = external_exports.object({
-  /** Letter shown in the choice prompt, e.g. "A", "B", "C". */
-  letter: external_exports.string().min(1),
-  /** Bolded option name, e.g. "Update all N outdated workspaces". */
-  label: external_exports.string().min(1),
-  /** Optional explanation that follows the label. */
-  description: external_exports.string().optional()
-});
-var CompileMode = external_exports.enum(["monolith", "split", "split-chain"]);
-function PerTarget(inner) {
-  return external_exports.union([inner, external_exports.record(external_exports.string(), inner)]);
-}
-var TargetableString = PerTarget(external_exports.string());
-var TargetableNonEmptyString = PerTarget(external_exports.string().min(1));
-var Base = external_exports.object({
-  id: StepLocalId,
-  title: TargetableNonEmptyString,
-  /**
-   * Concise inline name for cross-phase prose references via
-   * `{{step-ref:phase/id}}`. Falls back to `title` when omitted. Unlike
-   * `{{step:...}}` (a file-local number), `{{step-ref:...}}` renders a stable
-   * name, so it stays meaningful across phases and across split-unit files.
-   */
-  refName: TargetableNonEmptyString.optional(),
-  body: TargetableString,
-  /**
-   * Value emitted through the flow-level `emitTemplate` when this step is
-   * reached. String shorthand = display name with action "started".
-   * Steps with `emit` but no flow-level template are silently ignored.
-   */
-  emit: EmitLabel.optional(),
-  /**
-   * Logical ids of tools this step calls (must exist in `flow.tools`). Used
-   * to auto-derive `frontmatter.allowedTools`.
-   */
-  toolCalls: external_exports.array(external_exports.string()).optional(),
-  /** Logical ids of commands this step invokes (must exist in `flow.commands`). */
-  commandCalls: external_exports.array(external_exports.string()).optional(),
-  /**
-   * In a "headers" phase, number the step "0" instead of joining the
-   * 1-indexed sequence. For setup-style preambles that sit before step 1.
-   */
-  preamble: external_exports.boolean().optional(),
-  /** Appendix ids this step consults (validated against `flow.appendices`). */
-  refs: external_exports.array(external_exports.string().min(1)).optional(),
-  meta: external_exports.record(external_exports.string(), external_exports.unknown()).optional()
-});
-var Action = Base.extend({
-  kind: external_exports.literal("action"),
-  next: Next
-});
-var Branch = Base.extend({
-  kind: external_exports.literal("branch"),
-  branches: external_exports.array(external_exports.object({
-    /**
-     * Runtime condition (agent decides). Required unless the branch
-     * is a user choice (`option`); also the diagram edge label.
-     */
-    when: external_exports.string().optional(),
-    /** Where this branch goes; linear or `byMode`. */
-    next: Next,
-    /** Marks the option the agent should default to. */
-    recommended: external_exports.boolean().optional(),
-    /**
-     * Tags the prompt this option belongs to when one step exposes
-     * several user prompts; render a subset with `{{branches:name}}`.
-     */
-    prompt: external_exports.string().optional(),
-    /** User-choice option rendered by `{{branches}}`. */
-    option: BranchOption.optional(),
-    /**
-     * Action text for runtime (`when`) branches in `{{whens}}`. Falls
-     * back to "stop the flow" (`next: null`) or "continue".
-     */
-    description: external_exports.string().optional()
-  }).strict().refine((b) => b.when !== void 0 || b.option !== void 0, {
-    message: "branch must define `when` or `option`"
-  })).min(2)
-});
-var Loop = Base.extend({
-  kind: external_exports.literal("loop"),
-  backTo: StepIdRef,
-  exitWhen: external_exports.string().min(1),
-  onExit: StepIdRef
-});
-var Reference = Base.extend({
-  kind: external_exports.literal("reference"),
-  refs: external_exports.array(external_exports.string().min(1)).min(1),
-  next: Next
-});
-var Parallel = Base.extend({
-  kind: external_exports.literal("parallel"),
-  branches: external_exports.array(external_exports.object({
-    label: external_exports.string().min(1),
-    body: external_exports.string()
-  })).min(2),
-  next: Next
-});
-var Step = external_exports.discriminatedUnion("kind", [
-  Action,
-  Branch,
-  Loop,
-  Reference,
-  Parallel
-]);
-var Phase = external_exports.object({
-  id: PhaseId,
-  title: TargetableNonEmptyString,
-  intro: TargetableString.optional(),
-  steps: external_exports.array(Step).min(1),
-  outro: TargetableString.optional(),
-  /**
-   * - "list": `## {title}`, intro, then steps as a numbered markdown list.
-   * - "headers": title hidden; each step is its own `## {N}. {title}` section.
-   */
-  stepStyle: external_exports.enum(["list", "headers"]).default("list")
-});
-var Appendix = external_exports.object({
-  id: external_exports.string().min(1),
-  title: TargetableNonEmptyString,
-  body: TargetableString
-});
-var Frontmatter = external_exports.object({
-  description: TargetableNonEmptyString,
-  /**
-   * A literal invocation hint, or a mode-derived hint with an optional
-   * free-form suffix for operands not represented by flow entries.
-   */
-  argumentHint: external_exports.union([
-    TargetableString,
-    external_exports.object({
-      deriveFromModes: external_exports.literal(true),
-      suffix: TargetableString.optional()
-    })
-  ]).optional(),
-  model: external_exports.string().optional(),
-  /**
-   * Manual override. When omitted and `flow.tools` is non-empty, the
-   * renderer derives the list from the tools the flow actually calls.
-   */
-  allowedTools: external_exports.array(external_exports.string()).optional()
-});
-var ToolDef = external_exports.object({
-  name: PerTarget(external_exports.string()),
-  kind: external_exports.enum(["builtin", "mcp"]),
-  targets: external_exports.array(external_exports.string()).nonempty().optional()
-});
-var CommandDef = external_exports.object({
-  file: external_exports.string().min(1),
-  description: external_exports.string().min(1),
-  args: external_exports.string().optional()
-});
-var Table = external_exports.object({
-  /** Header of the leading key column. */
-  keyHeader: external_exports.string().min(1).default("Name"),
-  /** Column header per field; unset fields fall back to the title-cased field name. */
-  columns: external_exports.record(external_exports.string(), external_exports.string()).default({}),
-  rows: external_exports.array(external_exports.object({
-    key: external_exports.string().min(1),
-    /** Display name for `{{list:...}}`; falls back to `key`. */
-    label: external_exports.string().optional(),
-    cells: external_exports.record(external_exports.string(), external_exports.string())
-  })).min(1)
-});
-var FlowBase = external_exports.object({
-  schemaVersion: external_exports.literal(1),
-  id: external_exports.string().regex(/^[a-z0-9-]+$/),
-  title: TargetableNonEmptyString,
-  frontmatter: Frontmatter,
-  intro: TargetableString.optional(),
-  /**
-   * Entry step per invocation mode: a bare step id, or a per-target map so a
-   * target can start elsewhere (e.g. at a host-specific preamble).
-   */
-  entries: external_exports.record(external_exports.string(), PerTarget(StepIdRef)),
-  /** Mode invoked when the user passes no argument. Must be a key in `entries`. */
-  defaultMode: external_exports.string().optional(),
-  /**
-   * One-line description per mode. Declaring any opts a multi-mode flow
-   * into an auto-generated "Modes" routing table.
-   */
-  modeHints: external_exports.record(external_exports.string(), TargetableString).default({}),
-  /**
-   * Template rendered for each step `emit`. `{action}` and `{displayName}`
-   * are substituted; every other placeholder resolves normally.
-   */
-  emitTemplate: TargetableString.optional(),
-  phases: external_exports.array(Phase).min(1),
-  appendices: external_exports.array(Appendix).default([]),
-  invariants: external_exports.array(external_exports.string()).default([]),
-  tables: external_exports.record(external_exports.string(), Table).default({}),
-  tools: external_exports.record(external_exports.string(), ToolDef).default({}),
-  commands: external_exports.record(external_exports.string(), CommandDef).default({}),
-  /**
-   * User-defined `{{name}}` variables (bare or per-target). Must not collide
-   * with target token names.
-   */
-  variables: external_exports.record(external_exports.string(), TargetableString).default({}),
-  /**
-   * How the flow compiles to files.
-   * - `monolith`: one skill file per target.
-   * - `split`: an orchestrator plus one sub-skill per non-inline phase,
-   *   dispatched call-and-return ("invoke X, then return here").
-   * - `split-chain`: same layout, tail-call routing. Every step whose edge
-   *   crosses a file boundary gets a generated "**Next:**" block with mode
-   *   literals baked in. Targets with `phaseReferences` emit phases as
-   *   reference files instead of discoverable sub-skills.
-   *
-   * `mode` is per-target, so split can roll out one host at a time.
-   * `continuousStepNumbers` (monolith only) numbers headers 1…N across
-   * sequential phases instead of restarting per phase.
-   */
-  compile: external_exports.object({
-    mode: PerTarget(CompileMode).default("monolith"),
-    inlinePhases: external_exports.array(external_exports.string()).default([]),
-    continuousStepNumbers: external_exports.boolean().default(false)
-  }).default({
-    mode: "monolith",
-    inlinePhases: [],
-    continuousStepNumbers: false
-  })
-});
-function createFlowSchema(options) {
-  const targetNames = [...options.targetNames];
-  const reservedTokenNames = /* @__PURE__ */ new Set([
-    ...options.reservedTokenNames ?? [],
-    "argsToken"
-  ]);
-  const allowedKeys = /* @__PURE__ */ new Set(["default", ...targetNames]);
-  return FlowBase.superRefine((flow, ctx) => {
-    const issue2 = (path11, message) => ctx.addIssue({ code: "custom", path: path11, message });
-    for (const { path: path11, value } of targetableFields(flow)) {
-      if (typeof value !== "object" || value === null) {
-        continue;
-      }
-      const map2 = value;
-      for (const key of Object.keys(map2)) {
-        if (!allowedKeys.has(key)) {
-          issue2(path11, `Unknown target "${key}" in per-target object. Known targets: ${targetNames.join(", ")}.`);
-        }
-      }
-      if (map2.default === void 0 && !targetNames.every((target) => map2[target] !== void 0)) {
-        issue2(path11, `Per-target object must have \`default\` or define all of ${targetNames.join("/")}.`);
-      }
-    }
-    const allStepIds = /* @__PURE__ */ new Set();
-    const phaseIds = /* @__PURE__ */ new Set();
-    for (const phase of flow.phases) {
-      if (phaseIds.has(phase.id)) {
-        issue2(["phases", phase.id], `duplicate phase id "${phase.id}"`);
-      }
-      phaseIds.add(phase.id);
-      const localIds = /* @__PURE__ */ new Set();
-      for (const step of phase.steps) {
-        if (localIds.has(step.id)) {
-          issue2(["phases", phase.id, "steps"], `duplicate step id "${step.id}" in phase "${phase.id}"`);
-        }
-        localIds.add(step.id);
-        allStepIds.add(`${phase.id}/${step.id}`);
-      }
-    }
-    for (const phaseId of flow.compile.inlinePhases) {
-      if (!phaseIds.has(phaseId)) {
-        issue2(["compile", "inlinePhases"], `inlinePhases lists unknown phase "${phaseId}"`);
-      }
-    }
-    const declaredModes = Object.keys(flow.entries);
-    const declaredModeSet = new Set(declaredModes);
-    const argumentHint = flow.frontmatter.argumentHint;
-    const argumentHintModes = declaredModes.filter((mode) => mode !== "default" || flow.defaultMode !== "default");
-    if (typeof argumentHint === "object" && "deriveFromModes" in argumentHint && argumentHintModes.length === 0) {
-      issue2(["frontmatter", "argumentHint"], "deriveFromModes requires at least one non-default mode in entries");
-    }
-    if (flow.defaultMode !== void 0 && !declaredModeSet.has(flow.defaultMode)) {
-      issue2(["defaultMode"], `defaultMode "${flow.defaultMode}" not declared in entries`);
-    }
-    for (const mode of Object.keys(flow.modeHints)) {
-      if (!declaredModeSet.has(mode)) {
-        issue2(["modeHints", mode], `modeHints key "${mode}" not declared in entries`);
-      }
-    }
-    for (const phase of flow.phases) {
-      for (const step of phase.steps) {
-        for (const ref of refsFromStep(step)) {
-          if (!allStepIds.has(ref)) {
-            issue2(["phases", phase.id, "steps", step.id], `edge \u2192 unknown step "${ref}"`);
-          }
-        }
-        const validateByMode = (byMode, path11, label) => {
-          for (const mode of Object.keys(byMode)) {
-            if (!declaredModeSet.has(mode)) {
-              issue2(path11, `${label} lists mode "${mode}" not declared in flow.entries`);
-            }
-          }
-          const missingModes = declaredModes.filter((m) => !(m in byMode));
-          if (missingModes.length > 0) {
-            issue2(path11, `${label} byMode is missing entries for mode(s): ${missingModes.join(", ")}`);
-          }
-        };
-        if ((step.kind === "action" || step.kind === "reference" || step.kind === "parallel") && typeof step.next === "object" && step.next !== null) {
-          validateByMode(step.next.byMode, ["phases", phase.id, "steps", step.id, "next", "byMode"], `step "${step.id}" next`);
-        }
-        if (step.kind === "branch") {
-          for (const [i, branch] of step.branches.entries()) {
-            if (typeof branch.next === "object" && branch.next !== null) {
-              const branchLabelText = branch.option !== void 0 ? `option "${branch.option.letter}"` : branch.when ?? `branch[${i}]`;
-              validateByMode(branch.next.byMode, [
-                "phases",
-                phase.id,
-                "steps",
-                step.id,
-                "branches",
-                i,
-                "next",
-                "byMode"
-              ], `step "${step.id}" branch ${branchLabelText}`);
-            }
-          }
-        }
-      }
-    }
-    for (const phase of flow.phases) {
-      const preambleCount = phase.steps.filter((s2) => s2.preamble === true).length;
-      if (preambleCount > 1) {
-        issue2(["phases", phase.id, "steps"], `phase "${phase.id}" has ${preambleCount} preamble steps; only one is allowed per phase`);
-      }
-    }
-    const appendixIds = new Set(flow.appendices.map((a) => a.id));
-    for (const phase of flow.phases) {
-      for (const step of phase.steps) {
-        for (const r of step.refs ?? []) {
-          if (!appendixIds.has(r)) {
-            issue2(["phases", phase.id, "steps", step.id, "refs"], `unknown appendix "${r}"`);
-          }
-        }
-      }
-    }
-    for (const [mode, entry] of Object.entries(flow.entries)) {
-      for (const target of targetNames) {
-        const resolved = resolvePerTarget(entry, target);
-        if (resolved === void 0) {
-          issue2(["entries", mode], `entry for mode "${mode}" has no value for target "${target}" (and no default)`);
-          continue;
-        }
-        if (!allStepIds.has(resolved)) {
-          issue2(["entries", mode], `entry "${mode}" \u2192 "${target}" \u2192 unknown step "${resolved}"`);
-        }
-      }
-    }
-    const reachableUnion = /* @__PURE__ */ new Set();
-    for (const target of targetNames) {
-      for (const id of computeReachableSteps(flow, target)) {
-        reachableUnion.add(id);
-      }
-    }
-    for (const id of allStepIds) {
-      if (!reachableUnion.has(id)) {
-        issue2(["phases"], `unreachable step "${id}" in any (mode, target) combination`);
-      }
-    }
-    const inlinePhaseSet = new Set(flow.compile.inlinePhases);
-    const phaseOf = (ref) => ref.split("/")[0];
-    for (const target of targetNames) {
-      if (resolvePerTarget(flow.compile.mode, target) !== "split-chain") {
-        continue;
-      }
-      for (const [mode, entry] of Object.entries(flow.entries)) {
-        const resolved = resolvePerTarget(entry, target);
-        if (resolved === void 0 || !allStepIds.has(resolved)) {
-          continue;
-        }
-        const entryPhase = phaseOf(resolved);
-        if (inlinePhaseSet.has(entryPhase)) {
-          continue;
-        }
-        const firstStep = flow.phases.find((p) => p.id === entryPhase)?.steps[0];
-        if (firstStep !== void 0 && resolved !== `${entryPhase}/${firstStep.id}`) {
-          issue2(["entries", mode], `split-chain: entry "${mode}" \u2192 "${target}" points mid-phase at "${resolved}"; a sub-skill starts at its first step ("${entryPhase}/${firstStep.id}"). Reorder the phase or inline it.`);
-        }
-      }
-      const reachable = computeReachableSteps(flow, target);
-      for (const phase of flow.phases) {
-        if (inlinePhaseSet.has(phase.id)) {
-          continue;
-        }
-        for (const step of phase.steps) {
-          if (!reachable.has(`${phase.id}/${step.id}`)) {
-            continue;
-          }
-          for (const ref of refsFromStep(step)) {
-            if (inlinePhaseSet.has(phaseOf(ref))) {
-              issue2(["phases", phase.id, "steps", step.id], `split-chain: step "${phase.id}/${step.id}" routes to "${ref}" in inline phase "${phaseOf(ref)}" (target "${target}"). Sub-skills may not re-enter the orchestrator; make the shared work its own phase.`);
-            }
-          }
-        }
-      }
-    }
-    const toolIds = new Set(Object.keys(flow.tools));
-    const commandIds = new Set(Object.keys(flow.commands));
-    const knownTargets = new Set(targetNames);
-    for (const [toolId, tool] of Object.entries(flow.tools)) {
-      for (const t of tool.targets ?? []) {
-        if (!knownTargets.has(t)) {
-          issue2(["tools", toolId, "targets"], `tool "${toolId}" lists unknown target "${t}"`);
-        }
-      }
-    }
-    for (const phase of flow.phases) {
-      for (const step of phase.steps) {
-        for (const toolId of step.toolCalls ?? []) {
-          if (!toolIds.has(toolId)) {
-            issue2(["phases", phase.id, "steps", step.id, "toolCalls"], `step "${step.id}" calls tool "${toolId}" not declared in flow.tools`);
-          }
-        }
-        for (const cmdId of step.commandCalls ?? []) {
-          if (!commandIds.has(cmdId)) {
-            issue2(["phases", phase.id, "steps", step.id, "commandCalls"], `step "${step.id}" calls command "${cmdId}" not declared in flow.commands`);
-          }
-        }
-      }
-    }
-    for (const { location, text } of flowTexts(flow)) {
-      for (const match of text.matchAll(COMMAND_PLACEHOLDER_RE)) {
-        if (!commandIds.has(match[1])) {
-          issue2(["commands"], `{{command:${match[1]}}} in ${location} not declared in flow.commands`);
-        }
-      }
-      for (const match of text.matchAll(TOOL_PLACEHOLDER_RE)) {
-        if (!toolIds.has(match[1])) {
-          issue2(["tools"], `{{tool:${match[1]}}} in ${location} not declared in flow.tools`);
-        }
-      }
-      for (const match of text.matchAll(TABLE_PLACEHOLDER_RE)) {
-        if (flow.tables[match[2]] === void 0) {
-          issue2(["tables"], `{{${match[1]}:${match[2]}:\u2026}} in ${location} names an undeclared table`);
-        }
-      }
-      for (const match of text.matchAll(MODE_SECTION_RE)) {
-        if (!declaredModeSet.has(match[2])) {
-          issue2(["phases"], `{{${match[1]}mode:${match[2]}}} in ${location} names a mode that does not exist. Declared modes: ${[...declaredModeSet].sort().join(", ")}.`);
-        }
-      }
-      for (const match of text.matchAll(MODE_SECTION_CLOSE_RE)) {
-        if (!declaredModeSet.has(match[1])) {
-          issue2(["phases"], `{{/mode:${match[1]}}} in ${location} closes a mode that does not exist. Declared modes: ${[...declaredModeSet].sort().join(", ")}.`);
-        }
-      }
-    }
-    for (const name of Object.keys(flow.variables)) {
-      if (reservedTokenNames.has(name)) {
-        issue2(["variables", name], `variable "${name}" collides with the target token of the same name`);
-      }
-    }
-  });
-}
-function refsFromNext(next) {
-  if (next === null) {
-    return [];
-  }
-  if (typeof next === "string") {
-    return [next];
-  }
-  return Object.values(next.byMode).filter((v) => typeof v === "string");
-}
-function refsFromStep(s2) {
-  switch (s2.kind) {
-    case "action":
-    case "reference":
-    case "parallel":
-      return refsFromNext(s2.next);
-    case "branch":
-      return s2.branches.flatMap((b) => refsFromNext(b.next));
-    case "loop":
-      return [s2.backTo, s2.onExit];
-  }
-}
-function variants(value) {
-  if (value === void 0) {
-    return [];
-  }
-  if (typeof value === "string") {
-    return [value];
-  }
-  return Object.values(value).filter((v) => v !== void 0);
-}
-function flowTexts(flow) {
-  const out = [];
-  const push = (location, value, phaseId) => {
-    for (const text of variants(value)) {
-      out.push({ location, text, phaseId });
-    }
-  };
-  push("flow.intro", flow.intro);
-  push("flow.emitTemplate", flow.emitTemplate);
-  for (const inv of flow.invariants) {
-    push("flow.invariants", inv);
-  }
-  for (const [name, value] of Object.entries(flow.variables)) {
-    push(`variable "${name}"`, value);
-  }
-  for (const phase of flow.phases) {
-    push(`phase "${phase.id}" intro`, phase.intro, phase.id);
-    push(`phase "${phase.id}" outro`, phase.outro, phase.id);
-    for (const step of phase.steps) {
-      const where = `step "${phase.id}/${step.id}"`;
-      push(where, step.body, phase.id);
-      if (step.kind === "branch") {
-        for (const branch of step.branches) {
-          push(where, branch.description, phase.id);
-        }
-      }
-      if (step.kind === "parallel") {
-        for (const branch of step.branches) {
-          push(where, branch.body, phase.id);
-        }
-      }
-    }
-  }
-  for (const appendix of flow.appendices) {
-    push(`appendix "${appendix.id}"`, appendix.body);
-  }
-  return out;
-}
-function collectCalledToolIds(flow) {
-  const called = /* @__PURE__ */ new Set();
-  for (const phase of flow.phases) {
-    for (const step of phase.steps) {
-      for (const id of step.toolCalls ?? []) {
-        called.add(id);
-      }
-    }
-  }
-  for (const { text } of flowTexts(flow)) {
-    for (const match of text.matchAll(TOOL_PLACEHOLDER_RE)) {
-      called.add(match[1]);
-    }
-  }
-  return Object.keys(flow.tools).filter((id) => called.has(id));
-}
-function nextRefsForMode(step, mode) {
-  switch (step.kind) {
-    case "action":
-    case "reference":
-    case "parallel":
-      if (step.next === null || typeof step.next === "string") {
-        return [step.next];
-      }
-      return [step.next.byMode[mode] ?? null];
-    case "branch":
-      return step.branches.map((b) => {
-        if (b.next === null || typeof b.next === "string") {
-          return b.next;
-        }
-        return b.next.byMode[mode] ?? null;
-      });
-    case "loop":
-      return [step.backTo, step.onExit];
-  }
-}
-function computeReachableSteps(flow, target) {
-  return new Set(computeModesPerStep(flow, target).keys());
-}
-function computeModesPerStep(flow, target) {
-  const result = /* @__PURE__ */ new Map();
-  const stepById = /* @__PURE__ */ new Map();
-  for (const phase of flow.phases) {
-    for (const step of phase.steps) {
-      stepById.set(`${phase.id}/${step.id}`, step);
-    }
-  }
-  for (const [mode, entry] of Object.entries(flow.entries)) {
-    const start = resolvePerTarget(entry, target);
-    if (start === void 0) {
-      continue;
-    }
-    const queue = [start];
-    const seen = /* @__PURE__ */ new Set();
-    while (queue.length > 0) {
-      const id = queue.shift();
-      if (id === void 0 || seen.has(id)) {
-        continue;
-      }
-      seen.add(id);
-      const set2 = result.get(id) ?? /* @__PURE__ */ new Set();
-      set2.add(mode);
-      result.set(id, set2);
-      const step = stepById.get(id);
-      if (step === void 0) {
-        continue;
-      }
-      for (const n of nextRefsForMode(step, mode)) {
-        if (n !== null) {
-          queue.push(n);
-        }
-      }
-    }
-  }
-  return result;
-}
-function branchLabel(branch) {
-  if (branch.option !== void 0) {
-    return `${branch.option.letter} - ${branch.option.label}`;
-  }
-  if (branch.when !== void 0) {
-    return branch.when;
-  }
-  return "(unlabeled branch)";
-}
-function targetableFields(flow) {
-  const out = [];
-  const push = (path11, value) => {
-    if (value !== void 0) {
-      out.push({ path: path11, value });
-    }
-  };
-  push(["title"], flow.title);
-  push(["intro"], flow.intro);
-  push(["emitTemplate"], flow.emitTemplate);
-  push(["frontmatter", "description"], flow.frontmatter.description);
-  const hint = flow.frontmatter.argumentHint;
-  if (typeof hint === "object" && hint !== null && "deriveFromModes" in hint) {
-    push(["frontmatter", "argumentHint", "suffix"], hint.suffix);
-  } else {
-    push(["frontmatter", "argumentHint"], hint);
-  }
-  push(["compile", "mode"], flow.compile.mode);
-  for (const [mode, entry] of Object.entries(flow.entries)) {
-    push(["entries", mode], entry);
-  }
-  for (const [mode, value] of Object.entries(flow.modeHints)) {
-    push(["modeHints", mode], value);
-  }
-  for (const [name, value] of Object.entries(flow.variables)) {
-    push(["variables", name], value);
-  }
-  for (const [id, tool] of Object.entries(flow.tools)) {
-    push(["tools", id, "name"], tool.name);
-  }
-  for (const phase of flow.phases) {
-    push(["phases", phase.id, "title"], phase.title);
-    push(["phases", phase.id, "intro"], phase.intro);
-    push(["phases", phase.id, "outro"], phase.outro);
-    for (const step of phase.steps) {
-      const base = ["phases", phase.id, "steps", step.id];
-      push([...base, "title"], step.title);
-      push([...base, "refName"], step.refName);
-      push([...base, "body"], step.body);
-    }
-  }
-  for (const appendix of flow.appendices) {
-    push(["appendices", appendix.id, "title"], appendix.title);
-    push(["appendices", appendix.id, "body"], appendix.body);
-  }
-  return out;
-}
-
-// _target/node_modules/.pnpm/@agent-flows+core@0.1.2_zod@4.6.7/node_modules/@agent-flows/core/dist/mermaid.js
-function diagramValue(value, target) {
-  const resolved = resolvePerTarget(value, target ?? "default");
-  if (resolved !== void 0 || typeof value !== "object" || value === null) {
-    return resolved;
-  }
-  return Object.values(value).find((v) => v !== void 0);
-}
-function diagramString(value, target) {
-  return diagramValue(value, target) ?? "";
-}
-function reachabilityTarget(flow, target) {
-  if (target !== void 0) {
-    return target;
-  }
-  for (const entry of Object.values(flow.entries)) {
-    if (typeof entry === "object" && entry !== null && entry.default === void 0) {
-      const first = Object.keys(entry)[0];
-      if (first !== void 0) {
-        return first;
-      }
-    }
-  }
-  return "default";
-}
-function renderMermaid(flow, options = {}) {
-  const { mode, target } = typeof options === "string" ? { mode: options, target: void 0 } : options;
-  const graphTarget = reachabilityTarget(flow, target);
-  const lines = ["flowchart TD"];
-  const stepById = /* @__PURE__ */ new Map();
-  for (const phase of flow.phases) {
-    for (const step of phase.steps) {
-      stepById.set(`${phase.id}/${step.id}`, step);
-    }
-  }
-  const nodeId = (key) => key.replace(/[^a-zA-Z0-9]/g, "_");
-  const allModes = Object.keys(flow.entries);
-  const activeModes = mode !== void 0 ? [mode] : allModes;
-  const reachable = mode !== void 0 ? new Set([...computeModesPerStep(flow, graphTarget).entries()].filter(([, modes]) => modes.has(mode)).map(([key]) => key)) : computeReachableSteps(flow, graphTarget);
-  for (const phase of flow.phases) {
-    const phaseSteps = phase.steps.filter((s2) => reachable.has(`${phase.id}/${s2.id}`));
-    if (phaseSteps.length === 0) {
-      continue;
-    }
-    const phaseTitle = escapeMermaidLabel(diagramString(phase.title, target));
-    lines.push(`  subgraph ${nodeId(phase.id)}["${phaseTitle}"]`);
-    let counter = 1;
-    for (const step of phaseSteps) {
-      const stepKey = `${phase.id}/${step.id}`;
-      const id = nodeId(stepKey);
-      const baseLabel = escapeMermaidLabel(diagramString(step.title, target));
-      const num = step.preamble === true ? 0 : counter;
-      if (step.preamble !== true) {
-        counter += 1;
-      }
-      const label = `${num}. ${baseLabel}`;
-      const fork = forkClass(step);
-      const cls = fork ?? "step";
-      lines.push(`    ${id}["${label}"]:::${cls}`);
-    }
-    lines.push("  end");
-  }
-  const seenLinearEdges = /* @__PURE__ */ new Set();
-  const isReachable = (ref) => reachable.has(ref);
-  for (const phase of flow.phases) {
-    for (const step of phase.steps) {
-      const src = `${phase.id}/${step.id}`;
-      if (!isReachable(src)) {
-        continue;
-      }
-      if (step.kind === "action" || step.kind === "reference" || step.kind === "parallel") {
-        if (step.next === null || typeof step.next === "string") {
-          if (step.next !== null && isReachable(step.next)) {
-            const edge = `${src}->${step.next}`;
-            if (!seenLinearEdges.has(edge)) {
-              seenLinearEdges.add(edge);
-              lines.push(`  ${nodeId(src)} --> ${nodeId(step.next)}`);
-            }
-          }
-        } else {
-          for (const m of activeModes) {
-            const target2 = step.next.byMode[m] ?? null;
-            if (target2 === null || !isReachable(target2)) {
-              continue;
-            }
-            if (mode !== void 0) {
-              const edge = `${src}->${target2}`;
-              if (!seenLinearEdges.has(edge)) {
-                seenLinearEdges.add(edge);
-                lines.push(`  ${nodeId(src)} --> ${nodeId(target2)}`);
-              }
-            } else {
-              lines.push(`  ${nodeId(src)} -->|"${escapeMermaidLabel(m)}"| ${nodeId(target2)}`);
-            }
-          }
-        }
-      } else if (step.kind === "branch") {
-        for (const branch of step.branches) {
-          const baseLabel = branchLabel(branch);
-          const labelWithRec = branch.recommended ? `${baseLabel} (recommended)` : baseLabel;
-          if (branch.next === null || typeof branch.next === "string") {
-            if (branch.next !== null && !isReachable(branch.next)) {
-              continue;
-            }
-            const target2 = branch.next === null ? "flow_end" : nodeId(branch.next);
-            lines.push(`  ${nodeId(src)} -->|"${escapeMermaidLabel(labelWithRec)}"| ${target2}`);
-          } else {
-            for (const m of activeModes) {
-              const dest = branch.next.byMode[m] ?? null;
-              if (dest !== null && !isReachable(dest)) {
-                continue;
-              }
-              const target2 = dest === null ? "flow_end" : nodeId(dest);
-              if (mode !== void 0) {
-                lines.push(`  ${nodeId(src)} -->|"${escapeMermaidLabel(labelWithRec)}"| ${target2}`);
-              } else {
-                const modeLabel = `${labelWithRec} [${m}]`;
-                lines.push(`  ${nodeId(src)} -->|"${escapeMermaidLabel(modeLabel)}"| ${target2}`);
-              }
-            }
-          }
-        }
-      } else if (step.kind === "loop") {
-        if (isReachable(step.backTo)) {
-          lines.push(`  ${nodeId(src)} -.->|"until ${escapeMermaidLabel(step.exitWhen)}"| ${nodeId(step.backTo)}`);
-        }
-        if (isReachable(step.onExit)) {
-          lines.push(`  ${nodeId(src)} -->|"exit"| ${nodeId(step.onExit)}`);
-        }
-      }
-    }
-  }
-  if (lines.some((l) => l.includes("flow_end"))) {
-    lines.push("  flow_end((end)):::terminal");
-    lines.push("  classDef terminal fill:#3a1f1f,stroke:#d96a6a,color:#ffd7d7");
-  }
-  const entryNodeIds = [];
-  for (const m of activeModes) {
-    const entry = flow.entries[m];
-    if (entry === void 0) {
-      continue;
-    }
-    const resolved = diagramValue(entry, target);
-    if (resolved === void 0) {
-      continue;
-    }
-    const startId = `start_${nodeId(m)}`;
-    const isDefault = flow.defaultMode === m;
-    const label = isDefault ? `${m} (default)` : m;
-    lines.push(`  ${startId}(("${escapeMermaidLabel(label)}")):::entry`);
-    lines.push(`  ${startId} --> ${nodeId(resolved)}`);
-    entryNodeIds.push(startId);
-  }
-  if (entryNodeIds.length > 1) {
-    lines.push(`  ${entryNodeIds.join(" ~~~ ")}`);
-  }
-  lines.push("  classDef entry fill:#1f3a1f,stroke:#5bd58e,color:#d6ffe2");
-  lines.push("  classDef step fill:#262626,stroke:#666,color:#e0e0e0");
-  lines.push("  classDef modeFork fill:#1f2a3a,stroke:#7aa2d9,color:#cfe1ff");
-  lines.push("  classDef userDecision fill:#2a1f3a,stroke:#b58be0,color:#e8d6ff");
-  lines.push("  classDef agentDecision fill:#3a2a1f,stroke:#e0a35b,color:#ffe1c7");
-  return lines.join("\n");
-}
-function forkClass(step) {
-  if (step.kind === "branch") {
-    return branchForkClass(step);
-  }
-  if (step.kind === "action" || step.kind === "reference" || step.kind === "parallel") {
-    if (typeof step.next === "object" && step.next !== null) {
-      return "modeFork";
-    }
-  }
-  return null;
-}
-function branchForkClass(step) {
-  const hasOption = step.branches.some((b) => b.option !== void 0);
-  return hasOption ? "userDecision" : "agentDecision";
-}
-function escapeMermaidLabel(s2) {
-  return s2.replace(/"/g, "&quot;").replace(/\|/g, "&#124;");
-}
-function describeFlow(flow, target) {
-  const lines = [];
-  const title = diagramString(flow.title, target);
-  lines.push(`Flow: ${flow.id} (${title})`);
-  if (flow.defaultMode !== void 0) {
-    lines.push(`Default mode: ${flow.defaultMode}`);
-  }
-  lines.push("Entries:");
-  for (const [mode, entry] of Object.entries(flow.entries)) {
-    const resolved = diagramValue(entry, target);
-    lines.push(`  ${mode} \u2192 ${resolved ?? "<no entry for diagram target>"}`);
-  }
-  lines.push("");
-  for (const phase of flow.phases) {
-    lines.push(`Phase: ${phase.id}`);
-    for (const step of phase.steps) {
-      const key = `${phase.id}/${step.id}`;
-      lines.push(`  ${key} [${step.kind}]`);
-      const modes = Object.keys(flow.entries);
-      for (const mode of modes) {
-        const targets = nextRefsForMode(step, mode);
-        const desc = targets.map((t) => t ?? "<end>").join(", ");
-        lines.push(`    ${mode} \u2192 ${desc}`);
-      }
-    }
-  }
-  return lines.join("\n");
-}
-
-// _target/node_modules/.pnpm/@agent-flows+core@0.1.2_zod@4.6.7/node_modules/@agent-flows/core/dist/render.js
-function s(value, target, label) {
-  return resolveTargetableString(value, target, label);
-}
-function renderFlow(flow, target) {
-  const mode = resolvePerTarget(flow.compile.mode, target.name);
-  if (mode === "split" || mode === "split-chain") {
-    return renderSplit(flow, target, mode === "split-chain");
-  }
-  return [{ slug: "", kind: "monolith", content: renderMarkdown(flow, target) }];
-}
-function usesPhaseReferences(flow, target) {
-  return target.phaseReferences === true && resolvePerTarget(flow.compile.mode, target.name) === "split-chain";
-}
-function makeRenderContext(flow, target) {
-  return {
-    allModes: Object.keys(flow.entries),
-    modesPerStep: computeModesPerStep(flow, target.name),
-    reachable: computeReachableSteps(flow, target.name),
-    emitTemplate: flow.emitTemplate !== void 0 ? s(flow.emitTemplate, target.name, "flow.emitTemplate") : void 0
-  };
-}
-function phaseHasReachableSteps(phase, reachable) {
-  return phase.steps.some((step) => reachable.has(`${phase.id}/${step.id}`));
-}
-function renderSplit(flow, target, chain = false) {
-  const ctx = makeRenderContext(flow, target);
-  const inlineSet = new Set(flow.compile.inlinePhases);
-  const subPhases = flow.phases.filter((phase) => !inlineSet.has(phase.id) && phaseHasReachableSteps(phase, ctx.reachable));
-  const files = [
-    {
-      slug: "",
-      kind: "orchestrator",
-      content: renderOrchestrator(flow, target, ctx, inlineSet, subPhases, chain)
-    }
-  ];
-  for (const phase of subPhases) {
-    files.push({
-      slug: phase.id,
-      kind: usesPhaseReferences(flow, target) ? "reference" : "phase",
-      content: renderSubSkill(flow, target, ctx, phase, chain)
-    });
-  }
-  return files;
-}
-function labeledRefsForMode(step, mode) {
-  switch (step.kind) {
-    case "action":
-    case "reference":
-    case "parallel": {
-      const next = step.next;
-      const ref = next === null || typeof next === "string" ? next : next.byMode[mode] ?? null;
-      return [{ label: null, ref }];
-    }
-    case "branch":
-      return step.branches.map((branch) => {
-        const next = branch.next;
-        const ref = next === null || typeof next === "string" ? next : next.byMode[mode] ?? null;
-        return { label: dispatchBranchLabel(branch), ref };
-      });
-    case "loop":
-      return [
-        { label: step.exitWhen, ref: step.onExit },
-        { label: "otherwise", ref: step.backTo }
-      ];
-  }
-}
-function dispatchBranchLabel(branch) {
-  if (branch.option !== void 0) {
-    return `option ${branch.option.letter} (${branch.option.label})`;
-  }
-  return branch.when ?? "branch";
-}
-function computeDispatchEdges(step, stepKey, unitPhases, ctx) {
-  const stepModeSet = modesForStep(stepKey, ctx.modesPerStep, ctx.allModes);
-  const stepModes = ctx.allModes.filter((m) => stepModeSet.has(m));
-  const groups = /* @__PURE__ */ new Map();
-  const order = [];
-  const labelHasDispatch = /* @__PURE__ */ new Set();
-  for (const mode of stepModes) {
-    for (const { label, ref } of labeledRefsForMode(step, mode)) {
-      let kind = "done";
-      let targetPhase = null;
-      if (ref !== null) {
-        const phaseId = ref.split("/")[0];
-        if (unitPhases.has(phaseId)) {
-          kind = "continue";
-        } else {
-          kind = "dispatch";
-          targetPhase = phaseId;
-        }
-      }
-      const key = `${label ?? "\0"}|${kind}|${targetPhase ?? ""}`;
-      const existing = groups.get(key);
-      if (existing !== void 0) {
-        if (!existing.modes.includes(mode)) {
-          existing.modes.push(mode);
-        }
-      } else {
-        groups.set(key, { label, kind, targetPhase, modes: [mode] });
-        order.push(key);
-      }
-      if (kind === "dispatch") {
-        labelHasDispatch.add(label);
-      }
-    }
-  }
-  return order.map((key) => groups.get(key)).filter((edge) => labelHasDispatch.has(edge.label));
-}
-function renderDispatchSuffix(flow, target, edges, allModes, unitPhases) {
-  if (edges.length === 0) {
-    return null;
-  }
-  const singleMode = allModes.length === 1;
-  const lines = edges.map((edge) => {
-    const modeList = edge.modes.map((m) => `\`${m}\``).join(" or ");
-    let prefix = "";
-    if (edge.label !== null) {
-      prefix = singleMode ? titleCase(edge.label) : `${titleCase(edge.label)} (mode ${modeList})`;
-    } else if (!singleMode) {
-      prefix = `Mode ${modeList}`;
-    }
-    let action;
-    switch (edge.kind) {
-      case "done":
-        action = "stop here.";
-        break;
-      case "continue":
-        action = usesPhaseReferences(flow, target) ? "continue below in this file." : "continue below in this skill.";
-        break;
-      case "dispatch": {
-        if (edge.targetPhase === null) {
-          throw new Error("Dispatch edge is missing its target phase");
-        }
-        const destination = phaseDestination(flow, target, edge.targetPhase, unitPhases);
-        const actionVerb = usesPhaseReferences(flow, target) ? "read and follow" : "invoke";
-        const fwd = `, forwarding \`${target.argsToken}\` minus the leading mode keyword (if the user typed one).`;
-        if (singleMode) {
-          action = `${actionVerb} ${destination}${fwd}`;
-        } else if (edge.modes.length === 1) {
-          action = `${actionVerb} ${destination} with mode \`${edge.modes[0]}\`${fwd}`;
-        } else {
-          action = `${actionVerb} ${destination} with the current mode (${modeList})${fwd}`;
-        }
-        break;
-      }
-    }
-    return prefix.length > 0 ? `- ${prefix}: ${action}` : `- ${titleCase(action)}`;
-  });
-  return `**Next:**
-
-${lines.join("\n")}`;
-}
-function dispatchSkillRef(target, skillName) {
-  return target.dispatchRef?.(skillName) ?? `\`${skillName}\``;
-}
-function phaseDestination(flow, target, phaseId, unitPhases) {
-  if (!usesPhaseReferences(flow, target)) {
-    return `the ${dispatchSkillRef(target, `${flow.id}-${phaseId}`)} skill`;
-  }
-  const phase = flow.phases.find((candidate) => candidate.id === phaseId);
-  if (phase === void 0) {
-    throw new Error(`Unknown phase "${phaseId}" in flow "${flow.id}"`);
-  }
-  const fromReference = [...unitPhases].some((id) => !flow.compile.inlinePhases.includes(id));
-  const prefix = fromReference ? "./" : "references/";
-  const title = s(phase.title, target.name, `phase[${phaseId}].title`);
-  return `the [${title}](${prefix}${phaseId}.md) reference`;
-}
-function dispatchSuffixForUnit(flow, target, ctx, unitPhases) {
-  return (step, stepKey) => renderDispatchSuffix(flow, target, computeDispatchEdges(step, stepKey, unitPhases, ctx), ctx.allModes, unitPhases);
-}
-function interactiveDefaultDispatchPointer(flow, target) {
-  const action = usesPhaseReferences(flow, target) ? "read and follow that mode's reference" : "invoke that mode's skill";
-  return `**Next:** once the user picks a mode, ${action} from the \`## Dispatch\` section above, forwarding the arguments the user gave with their pick minus the mode keyword. Ignore the dispatch lines' \`${target.argsToken}\` here: this is the no-argument entry, so it is empty and the user's pick is the only source of those arguments.`;
-}
-function orchestratorDispatchSuffix(flow, target, ctx, inlineSet, hasEntryDispatch) {
-  const base = dispatchSuffixForUnit(flow, target, ctx, inlineSet);
-  const defaultEntry = flow.entries.default === void 0 ? void 0 : resolvePerTarget(flow.entries.default, target.name);
-  return (step, stepKey) => {
-    if (hasEntryDispatch && defaultEntry !== void 0 && stepKey === defaultEntry && "next" in step && step.next === null) {
-      return interactiveDefaultDispatchPointer(flow, target);
-    }
-    return base(step, stepKey);
-  };
-}
-function renderEntryDispatch(flow, target, ctx, inlineSet) {
-  const groups = /* @__PURE__ */ new Map();
-  for (const [mode, entry] of Object.entries(flow.entries)) {
-    const resolved = resolvePerTarget(entry, target.name);
-    if (resolved === void 0) {
-      continue;
-    }
-    const phaseId = resolved.split("/")[0];
-    if (inlineSet.has(phaseId)) {
-      continue;
-    }
-    const modes = groups.get(phaseId) ?? [];
-    modes.push(mode);
-    groups.set(phaseId, modes);
-  }
-  if (groups.size === 0) {
-    return null;
-  }
-  const singleMode = ctx.allModes.length === 1;
-  const lines = [...groups.entries()].map(([phaseId, modes]) => {
-    const destination = phaseDestination(flow, target, phaseId, inlineSet);
-    const action = usesPhaseReferences(flow, target) ? "read and follow" : "invoke";
-    const fwd = `, forwarding \`${target.argsToken}\` minus the leading mode keyword (if the user typed one).`;
-    if (singleMode) {
-      return `- ${titleCase(action)} ${destination}${fwd}`;
-    }
-    const modeList = modes.map((m) => `\`${m}\``).join(" or ");
-    const arg = modes.length === 1 ? `mode \`${modes[0]}\`` : `the current mode (${modeList})`;
-    return `- Mode ${modeList}: ${action} ${destination} with ${arg}${fwd}`;
-  });
-  return `## Dispatch
-
-${lines.join("\n")}`;
-}
-function appendicesForUnit(flow, ctx, unitPhases, includeUnreferenced) {
-  const referencingPhases = /* @__PURE__ */ new Map();
-  for (const phase of flow.phases) {
-    for (const step of phase.steps) {
-      if (!ctx.reachable.has(`${phase.id}/${step.id}`)) {
-        continue;
-      }
-      for (const ref of step.refs ?? []) {
-        const phases = referencingPhases.get(ref) ?? /* @__PURE__ */ new Set();
-        phases.add(phase.id);
-        referencingPhases.set(ref, phases);
-      }
-    }
-  }
-  return flow.appendices.filter((appendix) => {
-    const phases = referencingPhases.get(appendix.id);
-    if (phases === void 0) {
-      return includeUnreferenced;
-    }
-    return [...phases].some((id) => unitPhases.has(id));
-  });
-}
-function renderOrchestrator(flow, target, ctx, inlineSet, subPhases, chain) {
-  const inlinePhaseIds = flow.phases.filter((phase) => inlineSet.has(phase.id)).map((phase) => phase.id);
-  const sections = [
-    target.frontmatter({
-      flowId: flow.id,
-      description: s(flow.frontmatter.description, target.name, "flow.frontmatter.description"),
-      argumentHint: resolveArgumentHint(flow, target),
-      model: flow.frontmatter.model,
-      allowedTools: orchestratorAllowedTools(flow, target, inlinePhaseIds, subPhases.length > 0)
-    }),
-    `# ${s(flow.title, target.name, "flow.title")}`
-  ];
-  pushIntro(sections, flow, target);
-  if (usesPhaseReferences(flow, target) && subPhases.length > 0) {
-    sections.push("Load phase references only when routing reaches them. Read and follow the linked file in this same session, retaining the current mode, arguments, shared rules, and prior results. Resolve links relative to the file containing them. If an installed shim redirected you here, use this worktree skill's directory, not the shim directory or shell working directory. References are ordinary instruction files, not separately invocable skills.");
-  }
-  if (Object.keys(flow.commands).length > 0) {
-    sections.push(renderCommandsTable(flow, target));
-  }
-  pushInvariants(sections, flow);
-  const modesDispatch = renderModesDispatch(flow, target, true);
-  if (modesDispatch !== null) {
-    sections.push(modesDispatch);
-  }
-  let hasEntryDispatch = false;
-  if (chain) {
-    const entryDispatch = renderEntryDispatch(flow, target, ctx, inlineSet);
-    if (entryDispatch !== null) {
-      sections.push(entryDispatch);
-      hasEntryDispatch = true;
-    }
-  }
-  const subPhaseIds = new Set(subPhases.map((phase) => phase.id));
-  for (const phase of flow.phases) {
-    if (inlineSet.has(phase.id)) {
-      const rendered = renderPhase(
-        phase,
-        target.name,
-        ctx.allModes,
-        ctx.modesPerStep,
-        ctx.reachable,
-        ctx.emitTemplate,
-        true,
-        chain ? orchestratorDispatchSuffix(flow, target, ctx, inlineSet, hasEntryDispatch) : void 0,
-        destinationRenderer(flow, target, inlineSet),
-        0,
-        // Split-chain orchestrators emit a `## Dispatch` block above the inline
-        // phase; fold a single-mode gate under the first step heading so it can't
-        // be misread as gating the dispatch. Non-chain/monolith keep the float.
-        chain
-      );
-      if (rendered.length > 0) {
-        sections.push(rendered);
-      }
-    } else if (!chain && subPhaseIds.has(phase.id)) {
-      sections.push(renderDispatch(flow, target, ctx, phase));
-    }
-  }
-  pushAppendices(sections, flow, target, chain ? appendicesForUnit(flow, ctx, inlineSet, true) : flow.appendices);
-  return finalize2(sections, flow, target, inlineSet);
-}
-function renderDispatch(flow, target, ctx, phase) {
-  const title = s(phase.title, target.name, `phase[${phase.id}].title`);
-  const stepKeys = phase.steps.map((step) => `${phase.id}/${step.id}`).filter((key) => ctx.reachable.has(key));
-  const { phaseGate } = precomputePhaseAndStepGates(stepKeys, ctx.modesPerStep, ctx.allModes);
-  const blocks = [`## ${title}`];
-  if (phaseGate !== null) {
-    blocks.push(phaseGate);
-  }
-  blocks.push(`Invoke the \`${flow.id}-${phase.id}\` skill, then return here.`);
-  return blocks.join("\n\n");
-}
-function renderSubSkill(flow, target, ctx, phase, chain) {
-  const phaseTitle = s(phase.title, target.name, `phase[${phase.id}].title`);
-  const flowTitle = s(flow.title, target.name, "flow.title");
-  const unitPhases = /* @__PURE__ */ new Set([phase.id]);
-  const reachableSteps = phase.steps.filter((step) => ctx.reachable.has(`${phase.id}/${step.id}`));
-  const hasDispatch = chain && reachableSteps.some((step) => computeDispatchEdges(step, `${phase.id}/${step.id}`, unitPhases, ctx).some((edge) => edge.kind === "dispatch"));
-  const invokedBy = chain ? `Invoked by the ${flow.id} flow; not run directly` : `Invoked by the ${flow.id} orchestrator; not run directly`;
-  const description = `${phaseTitle} phase of the ${flowTitle} flow. ${invokedBy}`;
-  const sections = [];
-  if (!usesPhaseReferences(flow, target)) {
-    sections.push(target.subSkillFrontmatter({
-      flowId: `${flow.id}-${phase.id}`,
-      description,
-      argumentHint: resolveArgumentHint(flow, target),
-      model: flow.frontmatter.model,
-      allowedTools: subSkillAllowedTools(flow, target, phase.id, hasDispatch)
-    }));
-  }
-  sections.push(`# ${flowTitle}: ${phaseTitle}`);
-  if (chain) {
-    const preface = renderModePreface(ctx, phase, reachableSteps);
-    if (preface !== null) {
-      sections.push(preface);
-    }
-  }
-  const rendered = renderPhase(phase, target.name, ctx.allModes, ctx.modesPerStep, ctx.reachable, ctx.emitTemplate, false, chain ? dispatchSuffixForUnit(flow, target, ctx, unitPhases) : void 0, destinationRenderer(flow, target, unitPhases));
-  if (rendered.length > 0) {
-    sections.push(rendered);
-  }
-  if (chain) {
-    pushAppendices(sections, flow, target, appendicesForUnit(flow, ctx, unitPhases, false));
-  }
-  return finalize2(sections, flow, target, unitPhases);
-}
-function renderModePreface(ctx, phase, reachableSteps) {
-  const phaseModes = /* @__PURE__ */ new Set();
-  for (const step of reachableSteps) {
-    for (const mode of modesForStep(`${phase.id}/${step.id}`, ctx.modesPerStep, ctx.allModes)) {
-      phaseModes.add(mode);
-    }
-  }
-  if (phaseModes.size < 2) {
-    return null;
-  }
-  const modeList = ctx.allModes.filter((m) => phaseModes.has(m)).map((m) => `\`${m}\``).join(" or ");
-  return `**Mode:** you were dispatched with a mode (${modeList}); which steps apply and where they route below depend on it.`;
-}
-function subSkillAllowedTools(flow, target, phaseId, hasDispatch) {
-  const tools = resolveAllowedToolsForPhases(flow, target, [phaseId]);
-  if (tools === void 0 || !hasDispatch) {
-    return tools;
-  }
-  if (target.subSkillTool && !tools.includes(target.subSkillTool)) {
-    return [...tools, target.subSkillTool];
-  }
-  return tools;
-}
-function resolveArgumentHint(flow, target) {
-  const argumentHint = flow.frontmatter.argumentHint;
-  if (argumentHint === void 0) {
-    return void 0;
-  }
-  if (typeof argumentHint !== "object" || !("deriveFromModes" in argumentHint)) {
-    return s(argumentHint, target.name, "frontmatter.argumentHint");
-  }
-  const modes = Object.keys(flow.entries).filter((mode) => mode !== "default" || flow.defaultMode !== "default");
-  const open2 = flow.defaultMode !== void 0 ? "[" : "<";
-  const close = flow.defaultMode !== void 0 ? "]" : ">";
-  const modeHint = `${open2}${modes.join("|")}${close}`;
-  if (argumentHint.suffix === void 0) {
-    return modeHint;
-  }
-  const suffix = s(argumentHint.suffix, target.name, "frontmatter.argumentHint.suffix");
-  return suffix.length > 0 ? `${modeHint} ${suffix}` : modeHint;
-}
-function pushIntro(sections, flow, target) {
-  if (flow.intro === void 0) {
-    return;
-  }
-  const introStr = s(flow.intro, target.name, "flow.intro");
-  if (introStr.length > 0) {
-    sections.push(introStr);
-  }
-}
-function pushInvariants(sections, flow) {
-  if (flow.invariants.length > 0) {
-    const items = flow.invariants.map((inv) => `- ${inv}`).join("\n");
-    sections.push(`## Invariants
-
-${items}`);
-  }
-}
-function pushAppendices(sections, flow, target, appendices = flow.appendices) {
-  for (const appendix of appendices) {
-    const title = s(appendix.title, target.name, `appendix[${appendix.id}].title`);
-    const body = s(appendix.body, target.name, `appendix[${appendix.id}].body`);
-    sections.push(`## ${title}
-
-${body}`);
-  }
-}
-function orchestratorAllowedTools(flow, target, inlinePhaseIds, hasSubSkills) {
-  const tools = resolveAllowedToolsForPhases(flow, target, inlinePhaseIds);
-  if (tools === void 0) {
-    return void 0;
-  }
-  if (hasSubSkills && target.subSkillTool && !tools.includes(target.subSkillTool)) {
-    return [...tools, target.subSkillTool];
-  }
-  return tools;
-}
-function resolveAllowedToolsForPhases(flow, target, phaseIds) {
-  if (Object.keys(flow.tools).length === 0) {
-    return flow.frontmatter.allowedTools;
-  }
-  const ids = collectPhaseToolIds(flow, target, phaseIds).filter((id) => toolAvailableOnTarget(flow.tools[id], target.name));
-  if (ids.length === 0) {
-    return void 0;
-  }
-  return ids.map((id) => fullToolName(flow, id, target));
-}
-var HAS_COMMAND_RE = new RegExp(COMMAND_PLACEHOLDER_RE.source);
-function collectPhaseToolIds(flow, target, phaseIds) {
-  const wanted = new Set(phaseIds);
-  const called = /* @__PURE__ */ new Set();
-  const runnerId = Object.entries(flow.tools).find(([, tool]) => tool.kind === "builtin" && resolvePerTarget(tool.name, target.name) === target.commandRunnerTool)?.[0];
-  const emitTemplate = flow.emitTemplate !== void 0 ? s(flow.emitTemplate, target.name, "flow.emitTemplate") : void 0;
-  const emitUsesCommand = emitTemplate !== void 0 && HAS_COMMAND_RE.test(emitTemplate);
-  const scan = (text) => {
-    if (text === void 0) {
-      return;
-    }
-    for (const match of text.matchAll(TOOL_PLACEHOLDER_RE)) {
-      called.add(match[1]);
-    }
-    if (runnerId !== void 0 && HAS_COMMAND_RE.test(text)) {
-      called.add(runnerId);
-    }
-  };
-  for (const phase of flow.phases) {
-    if (!wanted.has(phase.id)) {
-      continue;
-    }
-    if (phase.intro !== void 0) {
-      scan(s(phase.intro, target.name, `phase[${phase.id}].intro`));
-    }
-    for (const step of phase.steps) {
-      for (const id of step.toolCalls ?? []) {
-        called.add(id);
-      }
-      if (runnerId !== void 0 && ((step.commandCalls?.length ?? 0) > 0 || step.emit !== void 0 && emitUsesCommand)) {
-        called.add(runnerId);
-      }
-      scan(s(step.body, target.name, `step[${step.id}].body`));
-    }
-  }
-  return Object.keys(flow.tools).filter((id) => called.has(id));
-}
-function renderMarkdown(flow, target) {
-  const sections = [];
-  const description = s(flow.frontmatter.description, target.name, `flow.frontmatter.description`);
-  const argumentHint = resolveArgumentHint(flow, target);
-  sections.push(target.frontmatter({
-    flowId: flow.id,
-    description,
-    argumentHint,
-    model: flow.frontmatter.model,
-    allowedTools: resolveAllowedTools(flow, target)
-  }));
-  sections.push(`# ${s(flow.title, target.name, "flow.title")}`);
-  if (flow.intro !== void 0) {
-    const introStr = s(flow.intro, target.name, "flow.intro");
-    if (introStr.length > 0) {
-      sections.push(introStr);
-    }
-  }
-  if (Object.keys(flow.commands).length > 0) {
-    sections.push(renderCommandsTable(flow, target));
-  }
-  if (flow.invariants.length > 0) {
-    const items = flow.invariants.map((inv) => `- ${inv}`).join("\n");
-    sections.push(`## Invariants
-
-${items}`);
-  }
-  const modesDispatch = renderModesDispatch(flow, target, false);
-  if (modesDispatch !== null) {
-    sections.push(modesDispatch);
-  }
-  const allModes = Object.keys(flow.entries);
-  const modesPerStep = computeModesPerStep(flow, target.name);
-  const reachable = computeReachableSteps(flow, target.name);
-  const emitTemplate = flow.emitTemplate !== void 0 ? s(flow.emitTemplate, target.name, "flow.emitTemplate") : void 0;
-  const continuous = flow.compile.continuousStepNumbers === true;
-  let stepNumberOffset = 0;
-  for (const phase of flow.phases) {
-    const rendered = renderPhase(phase, target.name, allModes, modesPerStep, reachable, emitTemplate, true, void 0, destinationRenderer(flow, target), stepNumberOffset);
-    if (continuous) {
-      stepNumberOffset += countNumberedSteps(phase, reachable);
-    }
-    if (rendered.length > 0) {
-      sections.push(rendered);
-    }
-  }
-  if (flow.appendices.length > 0) {
-    for (const appendix of flow.appendices) {
-      const title = s(appendix.title, target.name, `appendix[${appendix.id}].title`);
-      const body = s(appendix.body, target.name, `appendix[${appendix.id}].body`);
-      sections.push(`## ${title}
-
-${body}`);
-    }
-  }
-  return finalize2(sections, flow, target);
-}
-function finalize2(sections, flow, target, unitPhases) {
-  const joined = sections.join("\n\n");
-  const afterSections = applyModeSections(applyMustacheSections(joined, target), flow, target.name, unitPhases);
-  const withFlowData = applyFlowPlaceholders(afterSections, flow, target, unitPhases);
-  const substituted = applyTokens(withFlowData, target, flow);
-  return ensureTrailingNewline(substituted);
-}
-function applyFlowPlaceholders(text, flow, target, unitPhases) {
-  let result = text;
-  result = result.replace(/\{\{step-ref:([a-z0-9-]+\/[a-z0-9-]+)\}\}/g, (_match, ref) => {
-    const [phaseId, stepId] = ref.split("/");
-    const step = flow.phases.find((p) => p.id === phaseId)?.steps.find((st) => st.id === stepId);
-    if (step === void 0) {
-      throw new Error(`Step reference {{step-ref:${ref}}} not found in flow "${flow.id}" for target "${target.name}"`);
-    }
-    const name = step.refName ?? step.title;
-    return s(name, target.name, `step[${ref}].refName`);
-  });
-  result = result.replace(/\{\{skill-ref:([a-z0-9-]+)\}\}/g, (_match, phaseId) => {
-    const phase = flow.phases.find((p) => p.id === phaseId);
-    if (phase === void 0) {
-      throw new Error(`Skill reference {{skill-ref:${phaseId}}} not found in flow "${flow.id}" for target "${target.name}"`);
-    }
-    const sameUnit = unitPhases === void 0 || unitPhases.has(phaseId);
-    if (sameUnit) {
-      const title = s(phase.title, target.name, `phase[${phaseId}].title`);
-      return `the *${title}* section`;
-    }
-    return phaseDestination(flow, target, phaseId, unitPhases);
-  });
-  result = result.replace(/\{\{dispatch-ref:([a-z0-9-]+)\}\}/g, (_match, phaseId) => {
-    const phase = flow.phases.find((p) => p.id === phaseId);
-    if (phase === void 0) {
-      throw new Error(`Dispatch reference {{dispatch-ref:${phaseId}}} not found in flow "${flow.id}" for target "${target.name}"`);
-    }
-    const sameUnit = unitPhases === void 0 || unitPhases.has(phaseId);
-    if (sameUnit) {
-      const title = s(phase.title, target.name, `phase[${phaseId}].title`);
-      return `the *${title}* section`;
-    }
-    const destination = phaseDestination(flow, target, phaseId, unitPhases);
-    return `${destination} with the current mode, forwarding \`${target.argsToken}\` minus the leading mode keyword (if the user typed one)`;
-  });
-  const stepNumbers = computeStepNumbers(flow, target.name, unitPhases === void 0 && flow.compile.continuousStepNumbers === true);
-  result = result.replace(/\{\{step:([a-z0-9-]+\/[a-z0-9-]+)\}\}/g, (_match, ref) => {
-    const num = stepNumbers.get(ref);
-    if (num === void 0) {
-      throw new Error(`Step reference {{step:${ref}}} not found in flow "${flow.id}" for target "${target.name}"`);
-    }
-    const refPhase = ref.split("/")[0];
-    if (unitPhases !== void 0 && !unitPhases.has(refPhase)) {
-      throw new Error(`Step reference {{step:${ref}}} crosses a split-unit boundary in flow "${flow.id}" (target "${target.name}"): phase "${refPhase}" compiles to its own file, so its step numbers are not visible here. Reference the \`${flow.id}-${refPhase}\` skill by name instead.`);
-    }
-    return String(num);
-  });
-  result = result.replace(/\{\{tool:([a-zA-Z][a-zA-Z0-9_-]*)\}\}/g, (_match, toolId) => `\`${fullToolName(flow, toolId, target)}\``);
-  result = result.replace(/\{\{command:([a-zA-Z][a-zA-Z0-9_-]*)\}\}/g, (_match, commandId) => {
-    const def = flow.commands[commandId];
-    if (def === void 0) {
-      throw new Error(`Command "${commandId}" not declared in flow.commands`);
-    }
-    return target.invokeCommand(def);
-  });
-  result = result.replace(/\{\{(table|list):([a-zA-Z][a-zA-Z0-9_-]*):([a-zA-Z0-9_,-]+)\}\}/g, (_match, kind, tableName, columnsRaw, offset) => {
-    const block = renderTableBlock(flow, kind, tableName, columnsRaw.split(","));
-    return inheritLineIndent(result, offset, block);
-  });
-  return result;
-}
-function computeStepNumbers(flow, target, continuous = false) {
-  const result = /* @__PURE__ */ new Map();
-  const reachable = computeReachableSteps(flow, target);
-  let counter = 1;
-  for (const phase of flow.phases) {
-    if (!continuous) {
-      counter = 1;
-    }
-    for (const step of phase.steps) {
-      if (!reachable.has(`${phase.id}/${step.id}`)) {
-        continue;
-      }
-      const num = step.preamble === true ? 0 : counter;
-      if (step.preamble !== true) {
-        counter += 1;
-      }
-      result.set(`${phase.id}/${step.id}`, num);
-    }
-  }
-  return result;
-}
-function resolveAllowedTools(flow, target) {
-  if (Object.keys(flow.tools).length === 0) {
-    return flow.frontmatter.allowedTools;
-  }
-  const calledIds = collectCalledToolIds(flow).filter((id) => toolAvailableOnTarget(flow.tools[id], target.name));
-  return calledIds.map((id) => fullToolName(flow, id, target));
-}
-function toolAvailableOnTarget(def, targetName) {
-  return def.targets === void 0 || def.targets.includes(targetName);
-}
-function fullToolName(flow, toolId, target) {
-  const def = flow.tools[toolId];
-  if (def === void 0) {
-    throw new Error(`Tool "${toolId}" not declared in flow.tools`);
-  }
-  if (!toolAvailableOnTarget(def, target.name)) {
-    throw new Error(`Tool "${toolId}" is not available on target "${target.name}" (its \`targets\` allowlist is [${def.targets?.join(", ")}]). A {{tool:${toolId}}} reference reached this target's prose - gate it behind a {{#${def.targets?.[0]}}} section so it is stripped for other agents.`);
-  }
-  const name = resolvePerTarget(def.name, target.name);
-  if (name === void 0) {
-    throw new Error(`Tool "${toolId}" has no name for target "${target.name}" (and no default)`);
-  }
-  return def.kind === "mcp" ? `${target.mcpPrefix}${name}` : name;
-}
-function renderModesDispatch(flow, target, dispatches) {
-  const modes = Object.keys(flow.entries);
-  if (modes.length <= 1 || Object.keys(flow.modeHints).length === 0) {
-    return null;
-  }
-  const phaseTitle = (mode) => {
-    const entryRef = flow.entries[mode];
-    if (entryRef === void 0) {
-      return mode;
-    }
-    const entry = resolvePerTarget(entryRef, target.name);
-    if (entry === void 0) {
-      return mode;
-    }
-    const phaseId = entry.split("/")[0];
-    const phase = flow.phases.find((p) => p.id === phaseId);
-    return phase !== void 0 ? s(phase.title, target.name, `phase[${phaseId}].title`) : mode;
-  };
-  const rows = modes.map((mode) => {
-    const hint = flow.modeHints[mode];
-    const description = hint !== void 0 ? s(hint, target.name, `modeHints.${mode}`) : phaseTitle(mode);
-    const trigger = mode === flow.defaultMode ? mode === "default" ? "(no argument)" : `\`${mode}\` (default)` : `\`${mode}\``;
-    return `| \`${mode}\` | ${trigger} | ${description} |`;
-  });
-  const follow = dispatches ? "Follow only the selected mode's path below." : "Run only that mode's section below and skip the others.";
-  const args = `\`${target.argsToken}\``;
-  const routing = flow.defaultMode !== void 0 ? `Read ${args} first. If its first token is exactly one of the mode names below, run that mode. Otherwise, when this skill documents how to route the remaining arguments (see its intro), follow that; if it doesn't, run \`${flow.defaultMode}\` and treat ${args} as its input. ${follow}` : `Read ${args} first. If its first token is exactly one of the mode names below, run that mode; otherwise route it using this skill's argument-routing guidance. ${follow}`;
-  return [
-    "## Modes",
-    "",
-    routing,
-    "",
-    "| Mode | Trigger | What it does |",
-    "|------|---------|--------------|",
-    ...rows
-  ].join("\n");
-}
-function renderCommandsTable(flow, target) {
-  const rows = [];
-  for (const def of Object.values(flow.commands)) {
-    const sig = def.args !== void 0 ? `${def.file} ${def.args}` : def.file;
-    rows.push(`| \`${sig}\` | ${def.description} |`);
-  }
-  return [
-    target.commandsTableIntro,
-    "",
-    "| Command | Description |",
-    "|---------|-------------|",
-    ...rows
-  ].join("\n");
-}
-function renderTableBlock(flow, kind, tableName, columns) {
-  const table = flow.tables[tableName];
-  if (table === void 0) {
-    throw new Error(`Table "${tableName}" not declared in flow.tables`);
-  }
-  if (kind === "list") {
-    if (columns.length !== 1) {
-      throw new Error(`{{list:${tableName}:\u2026}} takes exactly one column, got ${columns.join(",")}`);
-    }
-    const column = columns[0];
-    return table.rows.filter((row) => row.cells[column] !== void 0).map((row) => `- ${row.label ?? row.key}: ${row.cells[column]}`).join("\n");
-  }
-  const headers = [
-    table.keyHeader,
-    ...columns.map((c) => table.columns[c] ?? titleCase(c))
-  ];
-  const lines = [
-    `| ${headers.join(" | ")} |`,
-    `|${headers.map(() => "---").join("|")}|`
-  ];
-  for (const row of table.rows) {
-    const cells = columns.map((col) => row.cells[col]);
-    if (cells.every((c) => c !== void 0)) {
-      lines.push(`| ${row.key} | ${cells.join(" | ")} |`);
-    }
-  }
-  return lines.join("\n");
-}
-function titleCase(s2) {
-  return s2.charAt(0).toUpperCase() + s2.slice(1);
-}
-function inheritLineIndent(text, offset, value) {
-  if (!value.includes("\n")) {
-    return value;
-  }
-  const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
-  const before = text.slice(lineStart, offset);
-  if (!/^[ \t]*$/.test(before)) {
-    return value;
-  }
-  return value.split("\n").map((line, i) => i === 0 || line.length === 0 ? line : before + line).join("\n");
-}
-function destinationRenderer(flow, target, unitPhases) {
-  const one = (ref, sourcePhaseId) => {
-    if (ref === null) {
-      return "stop";
-    }
-    const phaseId = ref.split("/")[0];
-    if (unitPhases !== void 0 && !unitPhases.has(phaseId)) {
-      if (usesPhaseReferences(flow, target)) {
-        return phaseDestination(flow, target, phaseId, unitPhases);
-      }
-      return `the \`${flow.id}-${phaseId}\` skill`;
-    }
-    if (phaseId === sourcePhaseId) {
-      return `step {{step:${ref}}}`;
-    }
-    const phase = flow.phases.find((p) => p.id === phaseId);
-    const title = phase !== void 0 ? s(phase.title, target.name, `phase[${phaseId}].title`) : phaseId;
-    return `step {{step:${ref}}} of the ${title} phase`;
-  };
-  return (next, sourcePhaseId) => {
-    if (next === null || typeof next === "string") {
-      return one(next, sourcePhaseId);
-    }
-    const groups = /* @__PURE__ */ new Map();
-    for (const [mode, ref] of Object.entries(next.byMode)) {
-      const dest = one(ref, sourcePhaseId);
-      const modes = groups.get(dest) ?? [];
-      modes.push(mode);
-      groups.set(dest, modes);
-    }
-    const entries = [...groups.entries()];
-    if (entries.length === 1) {
-      return entries[0][0];
-    }
-    const describe3 = ([dest, modes]) => `${dest} (mode ${modes.map((m) => `\`${m}\``).join(" or ")})`;
-    const largest = entries.reduce((a, b) => b[1].length > a[1].length ? b : a);
-    if (largest[1].length < 2) {
-      return entries.map(describe3).join("; ");
-    }
-    const rest = entries.filter((e) => e !== largest);
-    return [...rest.map(describe3), `otherwise ${largest[0]}`].join("; ");
-  };
-}
-function renderPhase(phase, target, allModes, modesPerStep, reachable, emitTemplate, includePhaseTitle = true, dispatchSuffixFor, destinationFor, stepNumberOffset = 0, foldSingleModeGate = false) {
-  const visibleSteps = phase.steps.filter((step) => reachable.has(`${phase.id}/${step.id}`)).map((step) => ({
-    step,
-    stepKey: `${phase.id}/${step.id}`
-  }));
-  if (visibleSteps.length === 0) {
-    return "";
-  }
-  if (phase.stepStyle === "headers") {
-    return renderPhaseAsHeaders(phase, visibleSteps, allModes, modesPerStep, target, emitTemplate, dispatchSuffixFor, destinationFor, stepNumberOffset, foldSingleModeGate);
-  }
-  return renderPhaseAsList(phase, visibleSteps, allModes, modesPerStep, target, emitTemplate, includePhaseTitle, dispatchSuffixFor, destinationFor, stepNumberOffset);
-}
-function countNumberedSteps(phase, reachable) {
-  return phase.steps.filter((step) => reachable.has(`${phase.id}/${step.id}`) && step.preamble !== true).length;
-}
-function modesForStep(stepKey, modesPerStep, allModes) {
-  return modesPerStep.get(stepKey) ?? new Set(allModes);
-}
-function formatPositiveGate(inModes) {
-  const phrases = inModes.map((m) => `\`${m}\``);
-  const list = phrases.length === 1 ? phrases[0] : `${phrases.slice(0, -1).join(", ")} or ${phrases[phrases.length - 1]}`;
-  return `**Run only when mode is ${list}.**`;
-}
-function precomputePhaseAndStepGates(stepKeys, modesPerStep, allModes) {
-  if (stepKeys.length === 0) {
-    return { phaseGate: null, perStepGates: /* @__PURE__ */ new Map() };
-  }
-  const stepModeSets = stepKeys.map((key) => modesForStep(key, modesPerStep, allModes));
-  const allModesCount = allModes.length;
-  const firstSet = stepModeSets[0];
-  const uniform = stepModeSets.every((s2) => s2.size === firstSet.size && [...s2].every((mode) => firstSet.has(mode)));
-  if (uniform) {
-    if (firstSet.size === allModesCount) {
-      return { phaseGate: null, perStepGates: /* @__PURE__ */ new Map() };
-    }
-    const inModes = allModes.filter((m) => firstSet.has(m));
-    return {
-      phaseGate: formatPositiveGate(inModes),
-      perStepGates: /* @__PURE__ */ new Map()
-    };
-  }
-  const perStepGates = /* @__PURE__ */ new Map();
-  for (let i = 0; i < stepKeys.length; i++) {
-    const set2 = stepModeSets[i];
-    if (set2.size === allModesCount) {
-      continue;
-    }
-    const inModes = allModes.filter((m) => set2.has(m));
-    perStepGates.set(stepKeys[i], formatPositiveGate(inModes));
-  }
-  return { phaseGate: null, perStepGates };
-}
-function renderEmit(step, template) {
-  if (step.emit === void 0 || template === void 0) {
-    return null;
-  }
-  let displayName;
-  let action;
-  if (typeof step.emit === "string") {
-    displayName = step.emit;
-    action = "started";
-  } else {
-    displayName = step.emit.displayName;
-    action = step.emit.action;
-  }
-  return template.replace(/\{action\}/g, action).replace(/\{displayName\}/g, displayName);
-}
-function bodyWithModeGate(step, stepKey, perStepGates, target, emitTemplate, dispatchSuffixFor, destinationFor) {
-  const withBranches = expandBranchesPlaceholders(step, stepKey.split("/")[0], target, destinationFor);
-  const parts = [];
-  const gate = perStepGates.get(stepKey);
-  if (gate !== void 0) {
-    parts.push(gate);
-  }
-  const emitted = renderEmit(step, emitTemplate);
-  if (emitted !== null) {
-    parts.push(emitted);
-  }
-  parts.push(withBranches);
-  const dispatchSuffix = dispatchSuffixFor?.(step, stepKey);
-  if (dispatchSuffix !== void 0 && dispatchSuffix !== null) {
-    parts.push(dispatchSuffix);
-  }
-  return parts.join("\n\n");
-}
-function expandBranchesPlaceholders(step, sourcePhaseId, target, destinationFor) {
-  const body = s(step.body, target, `step[${step.id}].body`);
-  if (step.kind !== "branch") {
-    return body;
-  }
-  return body.replace(/\{\{branches(?::([a-z0-9-]+))?\}\}/g, (_match, promptFilter) => {
-    const lines = [];
-    for (const branch of step.branches) {
-      if (branch.option === void 0) {
-        continue;
-      }
-      if (promptFilter !== void 0 && branch.prompt !== promptFilter) {
-        continue;
-      }
-      const { letter, label, description } = branch.option;
-      const recommended = branch.recommended === true ? " *(recommended)*" : "";
-      const desc = description !== void 0 ? `: ${description}` : "";
-      const dest = destinationFor !== void 0 ? ` \u2192 ${destinationFor(branch.next, sourcePhaseId)}` : "";
-      lines.push(`> ${letter}) **${label}**${desc}${recommended}${dest}`);
-    }
-    return lines.join("\n");
-  }).replace(/\{\{whens\}\}/g, () => {
-    const lines = [];
-    for (const branch of step.branches) {
-      if (branch.when === void 0 || branch.option !== void 0) {
-        continue;
-      }
-      const action = branch.description ?? (branch.next === null ? "stop the flow" : "continue");
-      const dest = destinationFor !== void 0 && branch.next !== null ? ` \u2192 ${destinationFor(branch.next, sourcePhaseId)}` : "";
-      lines.push(`- **${branch.when}**: ${action}${dest}`);
-    }
-    return lines.join("\n");
-  });
-}
-function renderPhaseAsHeaders(phase, visibleSteps, allModes, modesPerStep, target, emitTemplate, dispatchSuffixFor, destinationFor, stepNumberOffset = 0, foldSingleModeGate = false) {
-  const blocks = [];
-  const stepKeys = visibleSteps.map((v) => v.stepKey);
-  const { phaseGate, perStepGates } = precomputePhaseAndStepGates(stepKeys, modesPerStep, allModes);
-  if (phaseGate !== null && !foldSingleModeGate) {
-    blocks.push(phaseGate);
-  }
-  if (phase.intro !== void 0) {
-    const intro = s(phase.intro, target, `phase[${phase.id}].intro`);
-    if (intro.length > 0) {
-      blocks.push(intro);
-    }
-  }
-  let counter = 1 + stepNumberOffset;
-  let firstStep = true;
-  for (const { step, stepKey } of visibleSteps) {
-    const number4 = step.preamble === true ? 0 : counter;
-    if (step.preamble !== true) {
-      counter += 1;
-    }
-    const title = s(step.title, target, `step[${step.id}].title`);
-    let body = bodyWithModeGate(step, stepKey, perStepGates, target, emitTemplate, dispatchSuffixFor, destinationFor);
-    if (firstStep && foldSingleModeGate && phaseGate !== null) {
-      body = `${phaseGate}
-
-${body}`;
-    }
-    firstStep = false;
-    blocks.push(`## ${number4}. ${title}
-
-${body}`);
-  }
-  if (phase.outro !== void 0) {
-    const outro = s(phase.outro, target, `phase[${phase.id}].outro`);
-    if (outro.length > 0) {
-      blocks.push(outro);
-    }
-  }
-  return blocks.join("\n\n");
-}
-function renderPhaseAsList(phase, visibleSteps, allModes, modesPerStep, target, emitTemplate, includePhaseTitle, dispatchSuffixFor, destinationFor, stepNumberOffset = 0) {
-  const blocks = [];
-  if (includePhaseTitle) {
-    blocks.push(`## ${s(phase.title, target, `phase[${phase.id}].title`)}`);
-  }
-  const stepKeys = visibleSteps.map((v) => v.stepKey);
-  const { phaseGate, perStepGates } = precomputePhaseAndStepGates(stepKeys, modesPerStep, allModes);
-  if (phaseGate !== null) {
-    blocks.push(phaseGate);
-  }
-  if (phase.intro !== void 0) {
-    const intro = s(phase.intro, target, `phase[${phase.id}].intro`);
-    if (intro.length > 0) {
-      blocks.push(intro);
-    }
-  }
-  const items = [];
-  let counter = 1 + stepNumberOffset;
-  for (const { step, stepKey } of visibleSteps) {
-    const number4 = step.preamble === true ? 0 : counter;
-    if (step.preamble !== true) {
-      counter += 1;
-    }
-    const body = bodyWithModeGate(step, stepKey, perStepGates, target, emitTemplate, dispatchSuffixFor, destinationFor);
-    items.push(`${number4}. ${indentBody(body)}`);
-  }
-  blocks.push(items.join("\n"));
-  if (phase.outro !== void 0) {
-    const outro = s(phase.outro, target, `phase[${phase.id}].outro`);
-    if (outro.length > 0) {
-      blocks.push(outro);
-    }
-  }
-  return blocks.join("\n\n");
-}
-function indentBody(body) {
-  const lines = body.split("\n");
-  return lines.map((line, i) => i === 0 ? line : line.length > 0 ? `   ${line}` : line).join("\n");
-}
-function applyMustacheSections(text, target) {
-  const sectionRegex = /\{\{([#^])([a-z][a-z0-9-]*)\}\}([\s\S]*?)\{\{\/\2\}\}/g;
-  return text.replace(sectionRegex, (_match, kind, name, inner) => {
-    const isMatch = target.sections[name];
-    if (isMatch === void 0) {
-      throw new Error(`Unknown section "${name}". Valid sections: ${Object.keys(target.sections).join(", ")}.`);
-    }
-    const include = kind === "#" ? isMatch : !isMatch;
-    return include ? inner : "";
-  });
-}
-function modesReachingUnit(flow, targetName, unitPhases) {
-  if (unitPhases === void 0) {
-    return new Set(Object.keys(flow.entries));
-  }
-  const reaching = /* @__PURE__ */ new Set();
-  for (const [stepId, modes] of computeModesPerStep(flow, targetName)) {
-    if (!unitPhases.has(stepId.split("/")[0])) {
-      continue;
-    }
-    for (const mode of modes) {
-      reaching.add(mode);
-    }
-  }
-  return reaching;
-}
-function applyModeSections(text, flow, targetName, unitPhases) {
-  if (!MODE_SECTION_RE.test(text)) {
-    MODE_SECTION_RE.lastIndex = 0;
-    return text;
-  }
-  MODE_SECTION_RE.lastIndex = 0;
-  const reachable = modesReachingUnit(flow, targetName, unitPhases);
-  const sectionRegex = /\{\{([#^])mode:([a-z0-9-]+)\}\}([\s\S]*?)\{\{\/mode:\2\}\}/g;
-  return text.replace(sectionRegex, (_match, kind, mode, inner, offset) => {
-    const body = inner.trim();
-    const applies = reachable.has(mode);
-    const isOnlyMode = applies && reachable.size === 1;
-    if (kind === "#" && !applies) {
-      return "";
-    }
-    if (kind === "^" && isOnlyMode) {
-      return "";
-    }
-    if (kind === "#" && isOnlyMode || kind === "^" && !applies) {
-      return body;
-    }
-    const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
-    const before = text.slice(lineStart, offset);
-    const indent = /^[ \t]*$/.test(before) ? before : "";
-    const gate = kind === "#" ? `**Only when the mode is \`${mode}\`:**` : `**Unless the mode is \`${mode}\`:**`;
-    return `${gate}
-
-${indent}${body}`;
-  });
-}
-function applyTokens(text, target, flow) {
-  const pool = {
-    ...target.tokens,
-    argsToken: target.argsToken
-  };
-  for (const [name, value] of Object.entries(flow.variables)) {
-    pool[name] = s(value, target.name, `flow.variables.${name}`);
-  }
-  const tokenRegex = /\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}/g;
-  const result = text.replace(tokenRegex, (_match, key, offset) => {
-    if (!Object.hasOwn(pool, key)) {
-      throw new Error(`Unresolved placeholder {{${key}}} - not a target token or flow variable. Define it in flow.variables, fix the typo, or remove the placeholder.`);
-    }
-    return inheritLineIndent(text, offset, pool[key]);
-  });
-  const leftovers = result.match(/\{\{[^}]+\}\}/g);
-  if (leftovers) {
-    throw new Error(`Unresolved placeholder(s): ${leftovers.join(", ")}. Check spelling and namespace (step:, step-ref:, skill-ref:, dispatch-ref:, tool:, command:, table:, list:, branches, branches:).`);
-  }
-  return result;
-}
-function ensureTrailingNewline(text) {
-  return text.endsWith("\n") ? text : `${text}
-`;
-}
-
-// _target/node_modules/.pnpm/@agent-flows+core@0.1.2_zod@4.6.7/node_modules/@agent-flows/core/dist/kit.js
-var NAME_RE = /^[a-z][a-z0-9-]*$/;
-function createFlowKit(config2) {
-  const targetNames = Object.keys(config2.targets);
-  if (targetNames.length === 0) {
-    throw new Error("createFlowKit: at least one target is required");
-  }
-  for (const name of targetNames) {
-    if (!NAME_RE.test(name) || name === "default") {
-      throw new Error(`createFlowKit: invalid target name "${name}" (use lowercase kebab-case; "default" is reserved)`);
-    }
-  }
-  const groups = {};
-  for (const name of targetNames) {
-    groups[name] = [name];
-  }
-  for (const [section, members2] of Object.entries(config2.sections ?? {})) {
-    if (!NAME_RE.test(section)) {
-      throw new Error(`createFlowKit: invalid section name "${section}"`);
-    }
-    if (section in groups) {
-      throw new Error(`createFlowKit: section "${section}" collides with a target name`);
-    }
-    for (const member of members2) {
-      if (!targetNames.includes(member)) {
-        throw new Error(`createFlowKit: section "${section}" lists unknown target "${member}"`);
-      }
-    }
-    groups[section] = members2;
-  }
-  const commands = config2.commands ?? {};
-  const runnerTool = commands.runnerTool ?? "Bash";
-  const targets = {};
-  for (const name of targetNames) {
-    const spec = config2.targets[name];
-    const target = { ...spec, name };
-    const sections = {};
-    for (const [section, members2] of Object.entries(groups)) {
-      sections[section] = members2.includes(name);
-    }
-    const tableIntro = commands.tableIntro;
-    targets[name] = {
-      ...target,
-      sections,
-      invokeCommand: (command) => commands.invoke?.(command, target) ?? command.file,
-      commandsTableIntro: typeof tableIntro === "function" ? tableIntro(target) : tableIntro ?? `**CLI commands** available via \`${runnerTool}\`:`,
-      commandRunnerTool: runnerTool
-    };
-  }
-  const reservedTokenNames = /* @__PURE__ */ new Set();
-  for (const name of targetNames) {
-    for (const token of Object.keys(config2.targets[name].tokens)) {
-      reservedTokenNames.add(token);
-    }
-  }
-  const schemaOptions = {
-    targetNames,
-    reservedTokenNames: [...reservedTokenNames]
-  };
-  const schema = createFlowSchema(schemaOptions);
-  const getTarget = (name) => {
-    const target = targets[name];
-    if (target === void 0) {
-      throw new Error(`Unknown target "${name}". Known targets: ${targetNames.join(", ")}.`);
-    }
-    return target;
-  };
-  return {
-    targetNames,
-    targets,
-    schema,
-    defineFlow(input2) {
-      const result = schema.safeParse(input2);
-      if (!result.success) {
-        const id = typeof input2 === "object" && input2 !== null && "id" in input2 ? String(input2.id) : "<unknown>";
-        throw new Error(`Invalid flow "${id}":
-${external_exports.prettifyError(result.error)}`);
-      }
-      return result.data;
-    },
-    render: (flow, name) => renderFlow(flow, getTarget(name)),
-    renderMarkdown: (flow, name) => renderMarkdown(flow, getTarget(name)),
-    renderProject(projects) {
-      const out = [];
-      for (const { flow, outputs } of projects) {
-        for (const name of targetNames) {
-          const output2 = outputs[name];
-          if (output2 === void 0) {
-            continue;
-          }
-          for (const file2 of renderFlow(flow, getTarget(name))) {
-            out.push({
-              flowId: flow.id,
-              target: name,
-              kind: file2.kind,
-              path: resolveOutputPath(output2, file2),
-              content: file2.content
-            });
-          }
-        }
-      }
-      return out;
-    },
-    renderMermaid,
-    describeFlow
-  };
-}
-function dirname(path11) {
-  const i = path11.lastIndexOf("/");
-  return i === -1 ? "." : path11.slice(0, i);
-}
-function basename(path11) {
-  return path11.slice(path11.lastIndexOf("/") + 1);
-}
-function resolveOutputPath(output2, file2) {
-  const main = typeof output2 === "string" ? output2 : output2.main;
-  if (file2.slug === "") {
-    return main;
-  }
-  if (file2.kind === "reference") {
-    return `${dirname(main)}/references/${file2.slug}.md`;
-  }
-  if (typeof output2 !== "string") {
-    return output2.phase.replace(/\{phase\}/g, file2.slug);
-  }
-  const skillDir = dirname(main);
-  if (skillDir === ".") {
-    throw new Error(`Cannot derive a sub-skill path for phase "${file2.slug}" from "${main}"; use { main, phase } output paths.`);
-  }
-  return `${dirname(skillDir)}/${basename(skillDir)}-${file2.slug}/${basename(main)}`;
-}
-
-// _target/node_modules/.pnpm/@agent-flows+core@0.1.2_zod@4.6.7/node_modules/@agent-flows/core/dist/targets.js
-function formatAllowedTools(allowedTools) {
-  return `[${allowedTools.map((t) => JSON.stringify(t)).join(", ")}]`;
-}
-function claudeFrontmatter({ description, argumentHint, model, allowedTools }) {
-  const lines = ["---", `description: ${description}`];
-  if (argumentHint !== void 0) {
-    lines.push(`argument-hint: ${JSON.stringify(argumentHint)}`);
-  }
-  if (model !== void 0) {
-    lines.push(`model: ${model}`);
-  }
-  if (allowedTools !== void 0) {
-    lines.push(`allowed-tools: ${formatAllowedTools(allowedTools)}`);
-  }
-  lines.push("---");
-  return lines.join("\n");
-}
-function claudeSubSkillFrontmatter({ flowId, description, model, allowedTools }) {
-  const lines = [
-    "---",
-    `name: ${flowId}`,
-    `description: ${description}`,
-    "user-invocable: false"
-  ];
-  if (model !== void 0) {
-    lines.push(`model: ${model}`);
-  }
-  if (allowedTools !== void 0) {
-    lines.push(`allowed-tools: ${formatAllowedTools(allowedTools)}`);
-  }
-  lines.push("---");
-  return lines.join("\n");
-}
-function namedFrontmatter(name, description, usage, usageInBody = false) {
-  const frontmatter = [
-    "---",
-    `name: ${name}`,
-    `description: "${description}${usageInBody ? "" : usage}"`,
-    "---"
-  ].join("\n");
-  return usageInBody && usage !== "" ? `${frontmatter}
-
-${usage.slice(2)}` : frontmatter;
-}
-var ASK_USER_QUESTION_TOKENS = {
-  askUser: "with `AskUserQuestion` ",
-  askVerb: "use `AskUserQuestion`",
-  askVerbCap: "Use `AskUserQuestion`",
-  askNoun: "AskUserQuestion"
-};
-var ASK_QUESTION_FALLBACK = "in plain text with lettered options";
-var CURSOR_ASK_QUESTION_TOKENS = {
-  askUser: `with \`AskQuestion\` (or ${ASK_QUESTION_FALLBACK} if it is not available) `,
-  askVerb: `use \`AskQuestion\` (or, if it is not available, ask ${ASK_QUESTION_FALLBACK})`,
-  askVerbCap: `Use \`AskQuestion\` (or, if it is not available, ask ${ASK_QUESTION_FALLBACK})`,
-  askNoun: "AskQuestion"
-};
-var PLAIN_PROMPT_TOKENS = {
-  askUser: "",
-  askVerb: "ask the user",
-  askVerbCap: "Ask the user",
-  askNoun: "choice prompt"
-};
-function claudeCode(options) {
-  return {
-    tokens: {
-      cmd: `/${options.plugin}:`,
-      editor: "Claude Code",
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: shell variable rendered into skill markdown
-      pluginRoot: "${CLAUDE_PLUGIN_ROOT}",
-      pluginDirLookup: "",
-      ...ASK_USER_QUESTION_TOKENS,
-      ...options.tokens
-    },
-    mcpPrefix: options.mcpPrefix ?? (options.mcpServer !== void 0 ? `mcp__plugin_${options.plugin}_${options.mcpServer}__` : ""),
-    argsToken: "$ARGUMENTS",
-    frontmatter: claudeFrontmatter,
-    subSkillFrontmatter: claudeSubSkillFrontmatter,
-    subSkillTool: "Skill"
-  };
-}
-function cursor(options) {
-  const render = ({ flowId, description, argumentHint }) => {
-    const name = `${options.plugin}-${flowId}`;
-    const usage = argumentHint !== void 0 ? `. Usage: /${name} ${argumentHint}` : "";
-    return namedFrontmatter(name, description, usage, options.usageInBody);
-  };
-  return {
-    tokens: {
-      cmd: `/${options.plugin}-`,
-      editor: "Cursor",
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: shell variable rendered into skill markdown
-      pluginRoot: "${CURSOR_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}",
-      pluginDirLookup: "",
-      ...CURSOR_ASK_QUESTION_TOKENS,
-      ...options.tokens
-    },
-    mcpPrefix: options.mcpPrefix ?? (options.mcpServer !== void 0 ? `mcp__${options.mcpServer}__` : ""),
-    argsToken: "$ARGUMENTS",
-    frontmatter: render,
-    subSkillFrontmatter: render
-  };
-}
-function defaultEnvVar(plugin) {
-  return `${plugin.toUpperCase().replace(/[^A-Z0-9]/g, "_")}_PLUGIN_DIR`;
-}
-function codexPluginDirLookup(plugin, { envVar = defaultEnvVar(plugin), markerFile }) {
-  return `\`\`\`bash
-if [ -z "$${envVar}" ]; then
-  ${envVar}=$(
-    hit=$(find "\${CODEX_HOME:-$HOME/.codex}/plugins/cache" -maxdepth 8 -type f \\
-      -path '*/${plugin}/*/${markerFile}' 2>/dev/null | head -1)
-    echo "\${hit%/${markerFile}}"
-  )
-  export ${envVar}
-fi
-test -n "$${envVar}" || { echo "ERROR: ${plugin} plugin not installed"; exit 1; }
-\`\`\``;
-}
-function ampPluginDirLookup(plugin, { envVar = defaultEnvVar(plugin), markerFile }) {
-  return `\`\`\`bash
-if [ -z "$${envVar}" ]; then
-  project_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-  for candidate in "$project_root/.amp/plugins/${plugin}" "\${XDG_CONFIG_HOME:-$HOME/.config}/amp/plugins/${plugin}"; do
-    if [ -f "$candidate/${markerFile}" ]; then
-      ${envVar}="$candidate"
-      break
-    fi
-  done
-  export ${envVar}
-fi
-test -n "$${envVar}" || { echo "ERROR: ${plugin} plugin not installed"; exit 1; }
-\`\`\``;
-}
-function pluginDirTokens(plugin, pluginDir, lookup) {
-  if (pluginDir === void 0) {
-    return {};
-  }
-  return {
-    pluginRoot: `\${${pluginDir.envVar ?? defaultEnvVar(plugin)}}`,
-    pluginDirLookup: lookup(plugin, pluginDir)
-  };
-}
-function codex(options) {
-  const render = ({ flowId, description, argumentHint }) => {
-    const usage = argumentHint !== void 0 ? `. Invoke with $${options.plugin}:${flowId} ${argumentHint}.` : "";
-    return namedFrontmatter(flowId, description, usage, options.usageInBody);
-  };
-  return {
-    tokens: {
-      cmd: `$${options.plugin}:`,
-      editor: "Codex",
-      ...pluginDirTokens(options.plugin, options.pluginDir, codexPluginDirLookup),
-      ...PLAIN_PROMPT_TOKENS,
-      ...options.tokens
-    },
-    mcpPrefix: options.mcpPrefix ?? (options.mcpServer !== void 0 ? `mcp__${options.mcpServer}__` : ""),
-    argsToken: "$ARGUMENTS",
-    frontmatter: render,
-    subSkillFrontmatter: render,
-    dispatchRef: (skillName) => `\`$${options.plugin}:${skillName}\``,
-    phaseReferences: options.phaseReferences ?? true
-  };
-}
-function amp(options) {
-  const render = ({ flowId, description, argumentHint }) => {
-    const usage = argumentHint !== void 0 ? `. Invoke as ${options.plugin}:${flowId} ${argumentHint}.` : "";
-    return namedFrontmatter(flowId, description, usage, options.usageInBody);
-  };
-  return {
-    tokens: {
-      cmd: `${options.plugin}:`,
-      editor: "Amp",
-      ...pluginDirTokens(options.plugin, options.pluginDir, ampPluginDirLookup),
-      ...PLAIN_PROMPT_TOKENS,
-      ...options.tokens
-    },
-    // Amp exposes MCP tools under their bare names.
-    mcpPrefix: options.mcpPrefix ?? "",
-    argsToken: "the user's request",
-    frontmatter: render,
-    subSkillFrontmatter: render,
-    subSkillTool: "skill",
-    dispatchRef: (skillName) => `\`${options.plugin}:${skillName}\``
-  };
-}
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/retiredAssistant.js
-var RETIRED_ASSISTANT_EXAMPLE_REQUESTS = [
-  "Find the failing traces for generate-email from the last day and tell me why they failed",
-  "Draft assertions for the last three traces in my bugs dataset",
-  "Replay my regression dataset against this prompt change and tell me what got better or worse",
-  "Compare the baseline experiment with the two prompt-variant experiments"
-];
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/flows/kit.js
-var BITFAB_PLUGIN = "bitfab";
-var MCP_SERVER = "Bitfab";
-var CODEX_RESOLVE_PLUGIN_DIR_BASH = `\`\`\`bash
-if [ -z "$BITFAB_PLUGIN_DIR" ]; then
-  BITFAB_PLUGIN_DIR=$(
-    hit=$(find "\${CODEX_HOME:-$HOME/.codex}/plugins/cache" -maxdepth 6 -type f -name status.js \\
-      \\( -path '*/bitfab-internal/bitfab/local/dist/commands/*' \\
-      -o -path '*/bitfab/bitfab/*/dist/commands/*' \\) 2>/dev/null | head -1)
-    echo "\${hit%/dist/commands/status.js}"
-  )
-  export BITFAB_PLUGIN_DIR
-fi
-test -n "$BITFAB_PLUGIN_DIR" || { echo "ERROR: Bitfab plugin not installed"; exit 1; }
-\`\`\``;
-var AMP_RESOLVE_PLUGIN_DIR_BASH = `\`\`\`bash
-if [ -z "$BITFAB_PLUGIN_DIR" ]; then
-  project_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-  for candidate in "$project_root/.amp/plugins/bitfab" "\${XDG_CONFIG_HOME:-$HOME/.config}/amp/plugins/bitfab"; do
-    if [ -f "$candidate/dist/commands/status.js" ]; then
-      BITFAB_PLUGIN_DIR="$candidate"
-      break
-    fi
-  done
-  export BITFAB_PLUGIN_DIR
-fi
-test -n "$BITFAB_PLUGIN_DIR" || { echo "ERROR: Bitfab plugin not installed"; exit 1; }
-\`\`\``;
-var bitfabKit = createFlowKit({
-  targets: {
-    claude: claudeCode({ plugin: BITFAB_PLUGIN, mcpServer: MCP_SERVER }),
-    cursor: cursor({ plugin: BITFAB_PLUGIN, mcpServer: MCP_SERVER }),
-    codex: codex({
-      plugin: BITFAB_PLUGIN,
-      mcpServer: MCP_SERVER,
-      tokens: {
-        // biome-ignore lint/suspicious/noTemplateCurlyInString: shell variable reference rendered into skill markdown, not a JS template
-        pluginRoot: "${BITFAB_PLUGIN_DIR}",
-        pluginDirLookup: CODEX_RESOLVE_PLUGIN_DIR_BASH
-      }
-    }),
-    amp: amp({
-      plugin: BITFAB_PLUGIN,
-      tokens: {
-        // biome-ignore lint/suspicious/noTemplateCurlyInString: shell variable reference rendered into skill markdown, not a JS template
-        pluginRoot: "${BITFAB_PLUGIN_DIR}",
-        pluginDirLookup: AMP_RESOLVE_PLUGIN_DIR_BASH
-      }
-    })
-  },
-  sections: {
-    "ask-user-question": ["claude", "cursor"],
-    "plugin-dir-lookup": ["codex", "amp"],
-    "exec-polling": ["codex", "amp"],
-    "no-startup-banner": ["codex", "amp"],
-    "web-fetch-tool": ["claude", "cursor"]
-  },
-  commands: {
-    invoke: (command) => `node "{{pluginRoot}}/dist/commands/${command.file}"`,
-    tableIntro: "**CLI commands** available via Bash (all paths relative to `{{pluginRoot}}/dist/commands/`):"
-  }
-});
-var TARGET_NAMES = bitfabKit.targetNames;
-var TARGETS = bitfabKit.targets;
-var SHARED_VARIABLES = {
-  parallelism: {
-    default: "in parallel with",
-    codex: "in the same cycle as"
-  },
-  togetherness: {
-    default: "in parallel",
-    codex: "together"
-  }
-};
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/flows/assistant.js
-var EXAMPLE_LINES = RETIRED_ASSISTANT_EXAMPLE_REQUESTS.map((request) => `> - "${request}"`).join("\n");
-var assistantFlow = bitfabKit.defineFlow({
-  schemaVersion: 1,
-  id: "assistant",
-  title: "Bitfab Assistant (retired)",
-  frontmatter: {
-    description: "Retired. Only use when the user explicitly types the bitfab assistant command by name; it tells them the assistant has been retired. Never use it for requests about traces, datasets, labels, verdicts, replays, experiments, or improving a traced function: handle those directly with the Bitfab MCP tools"
-  },
-  entries: {
-    default: "retired/explain"
-  },
-  defaultMode: "default",
-  phases: [
-    {
-      id: "retired",
-      title: "Retired",
-      stepStyle: "list",
-      steps: [
-        {
-          id: "explain",
-          kind: "action",
-          title: "Tell the user the assistant is retired",
-          body: `Do not start any work. Tell the user the following, then stop:
-
-> The Bitfab Assistant (\`{{cmd}}assistant\`) has been retired. You no longer need a special command: just tell your agent what you want, and it will use the Bitfab tools to do it. For example:
->
-${EXAMPLE_LINES}
->
-> To instrument new code or set up replay, use \`{{cmd}}setup\`.
-
-If the user passed arguments along with the command, offer to do that request directly now, without the assistant.`,
-          next: null
-        }
-      ]
-    }
-  ]
-});
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/flows/commandWrappers.js
-var COMMAND_WRAPPERS = [
-  {
-    name: "pageLink",
-    sharedImports: ["runPageLink"],
-    body: `runPageLink()`
-  },
-  {
-    name: "login",
-    sharedImports: ["runLogin"],
-    localImports: ["platform", "version"],
-    body: `runLogin(platform, getVersion()).catch((err) => {
-  console.error("Login failed:", err.message)
-  process.exit(1)
-})`
-  },
-  {
-    name: "logout",
-    sharedImports: ["runLogout"],
-    body: "runLogout()"
-  },
-  {
-    name: "openDatasetExperiments",
-    sharedImports: ["runOpenDatasetExperiments"],
-    localImports: ["platform"],
-    body: `runOpenDatasetExperiments(platform).catch((err) => {
-  console.error("Failed to open dataset experiments page:", err.message)
-  process.exit(1)
-})`
-  },
-  {
-    name: "openExperiments",
-    sharedImports: ["runOpenExperiments"],
-    localImports: ["platform"],
-    body: `runOpenExperiments(platform).catch((err) => {
-  console.error("Failed to open experiments page:", err.message)
-  process.exit(1)
-})`
-  },
-  {
-    name: "sessionLogConsent",
-    sharedImports: ["runSessionLogConsent"],
-    body: `try {
-  runSessionLogConsent(process.argv.slice(2))
-} catch (err) {
-  console.error(
-    "Session log consent failed:",
-    err instanceof Error ? err.message : String(err),
-  )
-  process.exit(1)
-}`
-  },
-  {
-    name: "startDataset",
-    sharedImports: ["runStartDataset"],
-    localImports: ["platform", "version"],
-    body: `runStartDataset(platform, getVersion()).catch((err) => {
-  console.error("Failed to open dataset page:", err.message)
-  process.exit(1)
-})`
-  },
-  {
-    name: "startTemplatePreview",
-    sharedImports: ["runStartTemplatePreview"],
-    localImports: ["platform", "version"],
-    body: `runStartTemplatePreview(platform, getVersion()).catch((err) => {
-  console.error("Failed to open template preview page:", err.message)
-  process.exit(1)
-})`
-  },
-  {
-    name: "status",
-    sharedImports: ["runStatus"],
-    localImports: ["platform", "version", "pluginRoot"],
-    body: `runStatus(getVersion(), platform, PLUGIN_ROOT, import.meta.url).catch((err) => {
-  console.error("Status check failed:", err.message)
-  process.exit(1)
-})`
-  },
-  {
-    name: "switchOrg",
-    sharedImports: ["runSwitchOrg"],
-    localImports: ["platform"],
-    body: `runSwitchOrg(platform).catch((err) => {
-  console.error("Org switch failed:", err.message)
-  process.exit(1)
-})`
-  },
-  {
-    name: "update",
-    sharedImports: {
-      claude: [
-        "detectLegacyInstall",
-        "legacyMigrationMessage",
-        "parseUpdateMode",
-        "runUpdate"
-      ],
-      default: ["parseUpdateMode", "runUpdate"]
-    },
-    localImports: ["platform", "version"],
-    body: {
-      claude: `async function main() {
-  if (detectLegacyInstall(platform)) {
-    console.log(legacyMigrationMessage(platform))
-    return
-  }
-
-  const mode = parseUpdateMode(process.argv[2])
-  await runUpdate(getVersion(), platform, mode)
-}
-
-main().catch((err) => {
-  console.error("Update failed:", err.message)
-  process.exit(1)
-})`,
-      default: `const mode = parseUpdateMode(process.argv[2])
-runUpdate(getVersion(), platform, mode).catch((err) => {
-  console.error("Update failed:", err.message)
-  process.exit(1)
-})`
-    }
-  },
-  {
-    name: "watchRunningExperiments",
-    sharedImports: ["runWatchRunningExperiments"],
-    localImports: ["platform", "version"],
-    body: `runWatchRunningExperiments(platform, getVersion()).catch((err) => {
-  console.error("Failed to watch running experiments:", err.message)
-  process.exit(1)
-})`
-  }
-];
-function commandFilesFromWrappers(wrappers) {
-  const out = {};
-  for (const wrapper of wrappers) {
-    out[wrapper.name] = {
-      file: `${wrapper.name}.js`
-    };
-  }
-  return out;
-}
-var COMMAND_FILES = commandFilesFromWrappers(COMMAND_WRAPPERS);
-var BITFAB_PLUGIN_COMMANDS = defineCommandCatalog(COMMAND_FILES);
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/flows/frameworks.js
-var FRAMEWORKS = [
-  {
-    id: "langgraph",
-    label: "LangGraph / LangChain",
-    docsPath: "/frameworks/langgraph",
-    handlerKind: "callbackHandler",
-    handlerNoun: "callback handler",
-    handler: {
-      ts: "getLangGraphCallbackHandler",
-      py: "get_langgraph_callback_handler"
-    },
-    aliasHandler: {
-      ts: "getLangChainCallbackHandler",
-      py: "get_langchain_callback_handler"
-    },
-    experimentalToolReplay: {
-      spans: "ToolNode tool spans",
-      factory: {
-        ts: "getLangGraphIntegration",
-        py: "get_langgraph_integration"
-      },
-      invoker: {
-        ts: "instrument",
-        py: "instrument"
-      }
-    },
-    // Callback handler: every node, tool, retriever, and LLM span is observed
-    // after the fact, none run through withSpan.
-    autoCapture: { modelCall: "observed", child: "observed" },
-    signals: {
-      ts: "`@langchain/langgraph`, `@langchain/core`",
-      py: "`langgraph`, `langchain`, `langchain_core`"
-    }
-  },
-  {
-    id: "deep-agents",
-    label: "LangChain Deep Agents",
-    docsPath: "/frameworks/deep-agents",
-    handlerKind: "callbackHandler",
-    handlerNoun: "integration",
-    handler: {
-      ts: "getDeepAgentsIntegration",
-      py: "get_deep_agents_integration"
-    },
-    experimentalToolReplay: {
-      spans: "Tool spans of the main agent (including `task`) and of declarative subagents, for an agent built with the integration's `createDeepAgent({...})` / `create_deep_agent(...)` (same arguments as Deep Agents' own; async in TypeScript)",
-      factory: {
-        ts: "getDeepAgentsIntegration",
-        py: "get_deep_agents_integration"
-      },
-      invoker: { ts: "createDeepAgent", py: "create_deep_agent" }
-    },
-    autoCapture: { modelCall: "observed", child: "observed" },
-    signals: {
-      ts: "`deepagents`, `createDeepAgent` (takes precedence over LangGraph / LangChain when present)",
-      py: "`deepagents`, `create_deep_agent` (takes precedence over LangGraph / LangChain when present)"
-    }
-  },
-  {
-    id: "openai-agents",
-    label: "OpenAI Agents SDK",
-    docsPath: "/frameworks/openai-agents",
-    handlerKind: "traceProcessor",
-    handlerNoun: "tracing processor",
-    handler: {
-      ts: "getOpenAiTracingProcessor",
-      py: "get_openai_tracing_processor"
-    },
-    rootWrapper: {
-      ts: "getOpenAiAgentHandler",
-      py: "get_openai_agent_handler"
-    },
-    // Trace processor: child tool/LLM spans are observed and nested under the
-    // wrapRun root. (The root itself is a withSpan, but the root is never mocked.)
-    autoCapture: { modelCall: "observed", child: "observed" },
-    signals: {
-      ts: "`@openai/agents`, `setTraceProcessors`",
-      py: "`agents` (`from agents import ...`)"
-    }
-  },
-  {
-    id: "claude-agent-sdk",
-    label: "Claude Agent SDK",
-    docsPath: "/frameworks/claude-agent-sdk",
-    handlerKind: "callbackHandler",
-    handlerNoun: "handler",
-    handler: {
-      ts: "getClaudeAgentHandler",
-      py: "get_claude_agent_handler"
-    },
-    // Stream parsing: LLM-turn, tool, and subagent spans are observed off the
-    // message stream. (wrapQuery opens a withSpan root, but the root is never mocked.)
-    autoCapture: { modelCall: "observed", child: "observed" },
-    signals: {
-      ts: "`@anthropic-ai/claude-agent-sdk`, `query(`",
-      py: "`claude_agent_sdk`, `ClaudeSDKClient`, `query(`"
-    }
-  },
-  {
-    id: "baml",
-    label: "BAML",
-    docsPath: "/frameworks/baml",
-    handlerKind: "wrapper",
-    handlerNoun: "wrapper",
-    handler: { ts: "wrapBAML", py: "wrap_baml" },
-    // The captured span IS the BAML function call (a model call), recorded via a
-    // BAML Collector (observe), not withSpan. No nested child spans.
-    autoCapture: { modelCall: "observed" },
-    recordedUnderTraceRoot: true,
-    signals: {
-      ts: "`@boundaryml/baml`, `baml_client` import",
-      py: "`baml-py`, `from baml_client import b`"
-    }
-  },
-  {
-    // TypeScript only: the Vercel AI SDK (`ai`) has no Python equivalent, so
-    // there is no `py` handler or signal. The integration is a language-model
-    // middleware (`wrapLanguageModel`) that records each model call as a keyed
-    // `llm` span carrying the prompt as input, so it replays by key like a
-    // callback handler.
-    id: "vercel-ai-sdk",
-    label: "Vercel AI SDK",
-    docsPath: "/frameworks/vercel-ai-sdk",
-    handlerKind: "callbackHandler",
-    handlerNoun: "middleware",
-    handler: { ts: "getVercelAiMiddleware" },
-    // The wrapLanguageModel middleware wraps each model call THROUGH withSpan
-    // (records a keyed `llm` span), so the model call is mockable. Tools are the
-    // user's own code, not auto-captured, so no `child` role here.
-    autoCapture: { modelCall: "withSpan" },
-    signals: {
-      ts: "`ai`, `wrapLanguageModel`, `streamText`, `generateText`"
-    }
-  },
-  {
-    id: "pi",
-    label: "Pi agent harness",
-    docsPath: "/frameworks/pi",
-    handlerKind: "callbackHandler",
-    handlerNoun: "integration",
-    handler: { ts: "getPiIntegration" },
-    autoCapture: { modelCall: "withSpan", child: "withSpan" },
-    signals: {
-      ts: "`@earendil-works/pi-agent-core`, `@mariozechner/pi-agent-core`, `@earendil-works/pi-coding-agent` (`createAgentSession`); instrument with `getPiIntegration(key).instrument(agent)`"
-    }
-  },
-  {
-    id: "livekit-agents",
-    label: "LiveKit Agents",
-    docsPath: "/frameworks/livekit-agents",
-    handlerKind: "callbackHandler",
-    handlerNoun: "integration",
-    handler: { ts: "getLiveKitIntegration", py: "get_livekit_integration" },
-    autoCapture: { modelCall: "withSpan", child: "withSpan" },
-    signals: {
-      ts: "`@livekit/agents` (`voice.AgentSession`, `voice.Agent`); instrument the session with `getLiveKitIntegration(key).instrument(session)` and pass `replays({ turn: { buildSession, buildAgent } })` to `defineReplayRegistry` for replay; if the session runs inside another trace, or you pass `callTraceFunctionKey`, add `traceEachTurn: true` so each turn still has a trace of its own to replay",
-      py: "`livekit-agents` (`from livekit.agents import AgentSession, Agent`); instrument the session with `get_livekit_integration(key).instrument(session)` and register `run_turn(build_session=..., build_agent=...)` for replay; if the session runs inside another trace, or you pass `call_trace_function_key`, add `trace_each_turn=True` so each turn still has a trace of its own to replay"
-    }
-  },
-  {
-    id: "retell",
-    label: "Retell.ai",
-    docsPath: "/frameworks/retell",
-    handlerKind: "callbackHandler",
-    handlerNoun: "integration",
-    handler: { ts: "getRetellIntegration", py: "get_retell_integration" },
-    autoCapture: { modelCall: "observed" },
-    signals: {
-      ts: '`retell-sdk` (`import Retell from "retell-sdk"`) or a Retell `call_analyzed` / `call_ended` webhook handler; record each finished call with `getRetellIntegration(key, { traceEachTurn: true }).recordCall(payload)` (`traceEachTurn` gives each turn the trace of its own that replaying a turn needs) and pass `replays()` to `defineReplayRegistry`, which registers both turns and whole calls for replay. A custom LLM agent (a `response_required` WebSocket handler) is traced with `withTrace` on that handler instead',
-      py: "`retell-sdk` (`from retell import Retell`) or a Retell `call_analyzed` / `call_ended` webhook handler; record each finished call with `get_retell_integration(key, trace_each_turn=True).record_call(payload)` (`trace_each_turn` gives each turn the trace of its own that replaying a turn needs) and register `run_turn()` for replay. A custom LLM agent (a `response_required` WebSocket handler) is traced with `@trace` on that handler instead"
-    }
-  },
-  {
-    id: "browserbase",
-    label: "Browserbase",
-    docsPath: "/frameworks/browserbase",
-    handlerKind: "callbackHandler",
-    handlerNoun: "integration",
-    handler: {
-      ts: "getBrowserbaseIntegration",
-      py: "get_browserbase_integration"
-    },
-    autoCapture: { modelCall: "observed" },
-    signals: {
-      ts: "`@browserbasehq/sdk`, `@browserbasehq/stagehand`, or an MCP client connected to `mcp.browserbase.com`; trace what drives the session with `getBrowserbaseIntegration(key).instrument(page, { session })` (a Playwright or Puppeteer page, a Stagehand instance, or the MCP client) and register `runStep({ buildBrowser })` for replay. Trace the agent that takes the steps as its own root too, and build the integration with `traceEachStep: true` so each step inside the agent's trace also gets the trace of its own that `runStep` replays. Where the agent creates the session itself, open the page with `openBrowser({ buildBrowser }, use)` instead. Replaying the agent runs its steps live by default; build the integration with `mockStepsOnReplay: true` to answer them from the recording, and that replay needs no session. Pass the MCP server itself, not its inner client: its own code around `callTool` then runs again on replay. A browser tool the code adds that does not go through Browserbase (a screenshot over its own CDP connection, say) records with `step(name, call, { arguments })`",
-      py: "`browserbase`, `stagehand`, or an MCP server connected to `mcp.browserbase.com`; trace what drives the session with `get_browserbase_integration(key).instrument(page, session=session)` (a Playwright page, a Stagehand session, or the MCP server) and register `run_step(build_browser=...)` for replay. Trace the agent that takes the steps as its own root too, and build the integration with `trace_each_step=True` so each step inside the agent's trace also gets the trace of its own that `run_step` replays. Where the agent creates the session itself, open the page with `open_browser(build_browser=...)` instead. Replaying the agent runs its steps live by default; build the integration with `mock_steps_on_replay=True` to answer them from the recording, and that replay needs no session. Pass the MCP server itself, not its `session`: its own code around `call_tool` then runs again on replay. A browser tool the code adds that does not go through Browserbase (a screenshot over its own CDP connection, say) records with `step_async(name, call, arguments=...)`"
-    }
-  }
-];
-var code = (s2) => `\`${s2}\``;
-var preferredName = (names) => names.ts === void 0 ? names.py : names.py ?? names.ts;
-var namePair = (names) => [names.ts, names.py].filter((name) => name !== void 0).map(code).join(" / ");
-var docsUrl = (docsPath) => `${docsPath}.md`;
-var handlerRoots = FRAMEWORKS.filter((f) => f.handlerKind !== "wrapper");
-var keyedReplayHandlers = FRAMEWORKS.flatMap((f) => {
-  if (f.rootWrapper) {
-    return [{ framework: f, method: f.rootWrapper, noun: "run wrapper" }];
-  }
-  if (f.handlerKind === "callbackHandler") {
-    return [{ framework: f, method: f.handler, noun: f.handlerNoun }];
-  }
-  return [];
-});
-function joinOr(parts) {
-  if (parts.length <= 1) {
-    return parts.join("");
-  }
-  if (parts.length === 2) {
-    return `${parts[0]} or ${parts[1]}`;
-  }
-  return `${parts.slice(0, -1).join(", ")}, or ${parts[parts.length - 1]}`;
-}
-function frameworkDocsPaths() {
-  return FRAMEWORKS.map((f) => code(docsUrl(f.docsPath))).join(", ");
-}
-function frameworkDetectionBullets() {
-  return FRAMEWORKS.map((f) => {
-    if (f.signals.ts === void 0) {
-      return `- **${f.label}**: Python: ${f.signals.py} (Python only)`;
-    }
-    const py = f.signals.py ? `; Python: ${f.signals.py}` : " (TypeScript only)";
-    return `- **${f.label}**: TS: ${f.signals.ts}${py}`;
-  }).join("\n");
-}
-function frameworkReferenceList() {
-  return FRAMEWORKS.map((f) => {
-    const methods = namePair(f.handler);
-    const alias = f.aliasHandler ? `; in a LangChain-only project, prefer the identical aliases ${namePair(f.aliasHandler)} so the code reads naturally` : "";
-    const wrapper = f.rootWrapper ? `, plus the replayable run wrapper ${namePair(f.rootWrapper)} (drop-in for the run call)` : "";
-    const toolReplay = f.experimentalToolReplay ? `; Experimental (alpha) tool replay: ${namePair(f.experimentalToolReplay.factory)} with ${namePair(f.experimentalToolReplay.invoker)}` : "";
-    const underTraceRoot = f.recordedUnderTraceRoot ? `; beneath an opt-out ${code("withTrace")} / ${code("trace")} root its calls are recorded as ${code("llm")} spans with no ${methods}, so add that ${f.handlerNoun} only under opt-in ${code("withSpan")} / ${code("@span")} code, and configure one call with ${code("withNode")} / ${code("node()")} on the bound method; in TypeScript the ${code("@bitfab/sdk/transform")} build adapter is what records those calls, so they are recorded only once that adapter is wired into the build` : "";
-    return `${f.label} \u2192 ${code(docsUrl(f.docsPath))} (${methods}${alias}${wrapper}${toolReplay}${underTraceRoot})`;
-  }).join("; ");
-}
-function handlerFrameworksWithMethods() {
-  return handlerRoots.map((f) => `${f.label} via ${namePair(f.handler)}`).join(", ");
-}
-function handlerFrameworkNames() {
-  return joinOr(handlerRoots.map((f) => f.label));
-}
-function keyedHandlerKeyRefs() {
-  const refs = keyedReplayHandlers.map((k) => code(`${preferredName(k.method)}("key")`));
-  return `${refs.join(", ")}, or the TS equivalents`;
-}
-function keyedHandlerExamples() {
-  return keyedReplayHandlers.map((k) => `${k.framework.label} ${code(preferredName(k.method))}`).join(", ");
-}
-function replayableRootHandlerNames() {
-  return joinOr(keyedReplayHandlers.map((k) => k.framework.label));
-}
-function callbackHandlerNames() {
-  return joinOr(FRAMEWORKS.filter((f) => f.handlerKind === "callbackHandler").map((f) => f.label));
-}
-function traceProcessorNames() {
-  return joinOr(FRAMEWORKS.filter((f) => f.handlerKind === "traceProcessor").map((f) => f.label));
-}
-function traceProcessorRootWrappers() {
-  return FRAMEWORKS.filter((f) => f.handlerKind === "traceProcessor" && f.rootWrapper).map((f) => namePair(f.rootWrapper)).join(", ");
-}
-var AUTO_CAPTURE_ROLE_LABEL = {
-  modelCall: "model-call",
-  child: "tool / retriever / read / side-effect"
-};
-var WRAPPED_ROLE_REPLAY_DEFAULT = {
-  modelCall: "though re-run live by default",
-  child: "but they run live by default, so pass `mockToolsOnReplay` / `mock_tools_on_replay` as `true` / `True` or a list of tool names to answer them from the recording"
-};
-function frameworkMockabilityBullets() {
-  return FRAMEWORKS.map((f) => {
-    const roles = Object.entries(f.autoCapture);
-    const observed = roles.filter(([, m]) => m === "observed").map(([role]) => AUTO_CAPTURE_ROLE_LABEL[role]);
-    const wrapped = roles.filter(([, m]) => m === "withSpan").map(([role]) => role);
-    const clauses = [];
-    if (observed.length > 0) {
-      clauses.push(`${observed.join(" and ")} spans are observed via its ${f.handlerNoun}, so they are NOT mockable`);
-    }
-    for (const role of wrapped) {
-      clauses.push(`${AUTO_CAPTURE_ROLE_LABEL[role]} spans run through \`withSpan\` via its ${f.handlerNoun}, so they ARE mockable (${WRAPPED_ROLE_REPLAY_DEFAULT[role]})`);
-    }
-    if (f.experimentalToolReplay) {
-      clauses.push(`${f.experimentalToolReplay.spans} configured through its Experimental (alpha) ${namePair(f.experimentalToolReplay.factory)} integration ARE mockable, but they run live by default, so build it with \`mockToolsOnReplay\` / \`mock_tools_on_replay\` as \`true\` / \`True\` or a list of tool names to answer them from the recording; callback-only tool spans remain NOT mockable`);
-    }
-    return `- **${f.label}**: ${clauses.join("; ")}.`;
-  }).join("\n");
-}
-function handlerNounList() {
-  return keyedReplayHandlers.map((k) => `${k.framework.label} ${k.noun}`).join(", ");
-}
-function buildSdkPatterns() {
-  const base = '`getFunction("key")`, `get_function("key")`, `bitfab_function "key"`, `WithFunctionName("key")`';
-  const keyed = keyedReplayHandlers.map(({ framework, method }) => {
-    const pair = [method.ts, method.py].filter((name) => name !== void 0).map((name) => code(`${name}("key")`)).join(" / ");
-    return framework.aliasHandler ? `${pair} (or the LangChain-named aliases)` : pair;
-  }).join(" and ");
-  const processors = FRAMEWORKS.filter((f) => f.handlerKind === "traceProcessor").map((f) => [f.handler.ts, f.handler.py].filter((name) => name !== void 0).map((name) => code(`${name}()`)).join(" / ")).join(" and ");
-  return `${base}, plus keyed framework handlers: ${keyed}; plus trace-processor registrations (unkeyed in code, the key is derived server-side from the workflow name): ${processors}`;
-}
-function handlerReplayBlock(verb) {
-  return `- **Handler-instrumented workflows (no decorated root)**: when this cycle's instrumentation is a framework handler (${handlerNounList()}) rather than a decorated root function, replace the "Trace function root" item with key-based replay: the replay pipeline passes the handler's key plus a plain callable to \`replay()\` (Python: \`client.replay("<key>", fn, ...)\`; TypeScript: \`bitfab.replay("<key>", fn, opts)\`), and the callable re-invokes the same framework entrypoint production calls with the recorded root input. The SDK wraps the callable internally; on SDKs that predate explicit-key replay, wrap it under the same key yourself (Python \`@bitfab.span("<key>")\`, TS \`getFunction(key).withSpan(...)\`). ${verb} the production framework entrypoint + import path (e.g. the compiled graph's \`invoke\`/\`ainvoke\`, the agent run call), the recorded root-input shape (a dict root input like a LangGraph state arrives as a single positional argument on the explicit-key path; on the older same-key-wrapper path it splats into kwargs, so legacy Python wrappers take \`(**state)\`), and the runtime wiring the wrapper must construct (framework config, dependency objects). Every unsafe call made by that wiring must sit behind a replay-mockable marked span; use a no-op value only for a replay-only callback slot with no recorded call to mock. The handler-recorded production traces and the replay callable share the key and production entrypoint; never report a handler-instrumented key as not replayable.`;
-}
-var FRAMEWORK_VARIABLES = {
-  sdkPatterns: buildSdkPatterns(),
-  frameworkDocsPaths: frameworkDocsPaths(),
-  frameworkDetectionBullets: frameworkDetectionBullets(),
-  frameworkReferenceList: frameworkReferenceList(),
-  handlerFrameworksWithMethods: handlerFrameworksWithMethods(),
-  handlerFrameworkNames: handlerFrameworkNames(),
-  replayableRootHandlerNames: replayableRootHandlerNames(),
-  frameworkMockabilityBullets: frameworkMockabilityBullets(),
-  callbackHandlerNames: callbackHandlerNames(),
-  traceProcessorNames: traceProcessorNames(),
-  traceProcessorRootWrappers: traceProcessorRootWrappers(),
-  keyedHandlerKeyRefs: keyedHandlerKeyRefs(),
-  keyedHandlerExamples: keyedHandlerExamples(),
-  handlerReplayBlock: {
-    default: handlerReplayBlock("Brief the subagent on:"),
-    codex: handlerReplayBlock("Work out:")
-  }
-};
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/flows/replayRegistryRules.js
-var REGISTRY_PLACEMENT_RULES = [
-  "**Put the registry where production builds the call.** Find the production code that calls the root and builds what it passes in (tools, clients, config). The registry goes in that package's scripts location (Go: `cmd/registry/main.go`), and `bitfab-run-scenarios` runs from that package's directory. When the root is defined in a lower-level library and an app package calls it with tools or clients it built, the registry goes in the app package, even when the Bitfab SDK is so far installed only in the library. Add the SDK to the app package's dependencies. That is normal setup, not a refactor or an architecture change, so it needs no confirmation. Name the added dependency in the summary you give the user. Never copy the app's dependencies into the library.",
-  "**Never replay with less than production wiring.** An entry that calls the root with an empty or smaller toolset, a stub client, a do-nothing function in place of a callback the result depends on, or a hand-built runner that skips production wiring replays code production never runs. Never write one, not even temporarily with a TODO, and never run replay on one. An existing registry like that counts as missing. Fix it instead of running it, and do not offer running it as an option.",
-  "**Rebuild what the recording cannot keep.** When the root takes live objects as arguments (tools with their functions, clients, callbacks), the recording keeps only their data. Rebuild them in the entry's input adapter (`adaptInputs` / `adapt_inputs` / `AdaptInputs`) by calling the same code production uses. If production builds them inline, extract that code into an exported function that production and the registry both call. That edits production code, so confirm it first. Show the user the function being extracted, the file it moves to, and each call site that changes, state that the logic moves unchanged, and wait for a yes before editing. Present it as a small visibility change, not an architecture change. If the user declines, stop and say that replay cannot rebuild these arguments without it.",
-  '**Give every function parameter an input adapter.** Read the signature of each root the registry registers, and the fields of any options object it takes, and list every parameter that holds a function: a callback, a hook, a handler, a block. A function is never recorded. The trace keeps a text such as `"<function>"`, `"#<Proc:0x...>"`, or `"<unserializable: ...>"` in its place (TypeScript keeps `null` or drops the key), and replay passes that back in, so the first call fails with an error like `\'str\' object is not callable`. Before the first replay, even when no trace has failed yet, write the entry\'s input adapter (`adaptInputs` / `adapt_inputs` / `AdaptInputs`) so it sets each one. When the result depends on what the function does (a tool, a retriever, a hook whose return value the root uses), rebuild it from production code as the rule above says. When the function only reports outward and nothing listens during replay (a progress or status callback, a log sink), set it to the parameter\'s empty value (`None`, `undefined`, `nil`) if the code checks for that before calling, and to a function that does nothing if the code calls it without checking. Name each parameter you adapted, and what you set it to, in the summary you give the user.',
-  "**Rebuilt tools run for real unless marked.** A tool call returns its recorded output during replay only inside a marked span (`mockOnReplay` / `mock_on_replay` / `WithMockOnReplay`). Tool calls recorded by a framework handler, such as the Claude Agent SDK handler's tool spans, are records only, so those tools run for real. Before any replay, list every tool the registry wires in and put each one that writes, sends, charges, or calls a paid API behind a marked span. If a tool cannot be marked because it runs where replay cannot reach it, stop and tell the user that replaying this workflow runs that tool for real.",
-  "**Experiment settings are not registry entries.** Set a model swap or any other experiment setting through an environment variable the app already reads. `optionsFactory` / `options_factory` only changes replay options such as mocking, never how the app builds the root. Never add a second registry entry with the setting written into it.",
-  "**Check the wiring before calling it done.** Run `--dry-run` first. Every replay command, dry runs included, names its code change, and a wiring check has none, so pass `--code-change skip`. The first real replay of an unchanged trace (after the replay safety check) should take the same tool path as the original. A real replay, unlike a dry run, needs an experiment group: pass a new UUID with `--experiment-group-id` and a name for what it tests with `--experiment-group-name`. A tool the original called that the replay skips means production wiring is still missing. Read the arguments the dry run reports for each item. A text in angle brackets such as `<function>` among them is a function parameter the input adapter still has to set, and a failed replay says so by naming the parameter in its error."
-];
-function bulletList(rules, indent) {
-  return rules.map((rule) => `${indent}- ${rule}`).join("\n");
-}
-var REPLAY_REGISTRY_VARIABLES = {
-  registryPlacementRules: bulletList(REGISTRY_PLACEMENT_RULES, ""),
-  registryPlacementRulesNested: bulletList(REGISTRY_PLACEMENT_RULES, "  ")
-};
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/flows/setup.js
-var setupFlow = bitfabKit.defineFlow({
-  schemaVersion: 1,
-  id: "setup",
-  title: "Bitfab Setup",
-  frontmatter: {
-    description: "Set up and maintain Bitfab tracing, replay registries, and cloud replay. Use for instrumenting AI/LLM code, adding observability or evaluation, tracing another workflow, changing captured inputs/outputs, re-instrumenting a function, moving side effects across trace boundaries, inspecting missing traces, explaining Bitfab, login, organization switching, session-log consent, database snapshots, templates, or read-only repo instrumentation recommendations (analyze-repo). Also use for 'setup cloud', 'set up cloud replay', or 'replay on GitHub'. Re-enter this skill for each additional function to instrument, even after earlier setup. Do not use for improving output quality, pass rates, verdicts (labeling), or experiments (the agent does those directly with the Bitfab MCP tools), or upgrading SDK/plugin versions (use bitfab:update)",
-    argumentHint: {
-      deriveFromModes: true,
-      suffix: "[what to do]"
-    }
-  },
-  commands: BITFAB_PLUGIN_COMMANDS.defineCommands({
-    pageLink: {
-      description: "Print a clickable product page URL and exit.",
-      args: "<path>"
-    },
-    openExperiments: {
-      description: "Print a link to experiments.",
-      args: "<experimentIds>"
-    },
-    startDataset: {
-      description: "Print a dataset link.",
-      args: "<key> <datasetId>"
-    },
-    status: {
-      description: "Check plugin authentication and connection status"
-    },
-    login: {
-      description: "Open a sign-in window and wait for authentication. Relay the printed sign-in link as a fallback."
-    },
-    switchOrg: {
-      description: "List the user's Bitfab orgs (no args), or switch the plugin's active org and replace the local API key (with a <authOrganizationId> arg)",
-      args: "[<authOrganizationId>]"
-    },
-    startTemplatePreview: {
-      description: "Print a template preview link and exit.",
-      args: "<functionKey>"
-    },
-    update: {
-      description: "Check plugin + SDK versions and install the latest (used by inspect to detect and fix staleness)",
-      args: "<mode>"
-    },
-    sessionLogConsent: {
-      description: "Read (`get` prints `true`/`false`/`null`) or persist (`set true|false`) the global session-log consent flag",
-      args: "[get|set true|set false]"
-    }
-  }),
-  tools: {
-    bash: { kind: "builtin", name: "Bash" },
-    read: { kind: "builtin", name: "Read" },
-    glob: { kind: "builtin", name: "Glob" },
-    grep: { kind: "builtin", name: "Grep" },
-    edit: { kind: "builtin", name: "Edit" },
-    write: { kind: "builtin", name: "Write" },
-    webFetch: { kind: "builtin", name: "WebFetch" },
-    ask: { kind: "builtin", name: "AskUserQuestion" },
-    apiKey: { kind: "mcp", name: "get_bitfab_api_key" },
-    listOrganizations: { kind: "mcp", name: "list_organizations" },
-    listFunctions: { kind: "mcp", name: "list_trace_functions" },
-    dbConnectionStatus: { kind: "mcp", name: "get_database_connection_status" },
-    searchTraces: { kind: "mcp", name: "search_traces" },
-    getExperiment: { kind: "mcp", name: "get_experiment" },
-    listExperimentTraces: { kind: "mcp", name: "list_experiment_traces" },
-    getTemplateReference: { kind: "mcp", name: "get_template_reference" },
-    getTemplate: { kind: "mcp", name: "get_template" },
-    saveTemplate: { kind: "mcp", name: "save_template" },
-    saveScenario: { kind: "mcp", name: "save_scenario" },
-    saveTraceFunction: { kind: "mcp", name: "save_trace_function" }
-  },
-  intro: `{{#ask-user-question}}**Always {{askVerb}} when asking questions or presenting choices** (one exception: a step that explicitly says its answer is free-form, such as asking which file or function to instrument once the user has said they know, asks in plain chat and waits, because a menu there would stand between the user and the answer only they hold). Never print a question as text and wait.{{/ask-user-question}}{{^ask-user-question}}**When the flow branches, always present the options clearly and wait for the user's answer before proceeding.** Number or letter the options so the user can pick by reference.{{/ask-user-question}} Rules:
-- Recommend an option first, explain why in one line
-- Present 2-5 concrete options
-- One decision per question, never batch
-
-**Execution style (applies to every phase).** Default to terse, action-first turns:
-- During mechanical phases (detecting language, searching code, reading files), run the tools and report only what you found. Do not narrate each command or pre-announce what you are about to do.
-- Batch read-only probing: combine related shell checks into one command (separate them with \`;\`, not \`&&\` (a no-match \`grep\` exits non-zero and would abort an \`&&\` chain, skipping later probes)), and read multiple files in a single batch rather than one file per turn. Adaptive follow-up greps that depend on a prior result are expected and fine; the goal is to collapse only the fixed, independent probes.
-- Keep prose between tool calls to one line or none. Save fuller explanation for decision points and the workflow summaries the user acts on.
-- Surfacing a risk, ambiguity, or unexpected finding is never the narration to suppress: raise it immediately, even mid-probe (e.g. unserializable inputs, a shim with lazy init, an ambiguous project root).
-
-This skill has twelve phases: **explain**, **login**, **session-logs**, **instrument**, **modify**, **inspect**, **switch-org**, **replay**, **db-snapshot**, **templates**, **analyze-repo**, and **cloud**. The \`cloud\` mode configures direct GitHub Actions replay without Bitfab login or a repository connection. Run individually or through setup (\`wizard\` runs login \u2192 instrument; \`explain\` is a standalone read-only overview that requires no login; \`session-logs\` is standalone and does not require login; \`modify\` is only invoked explicitly or as a branch from Instrument's existing-SDK-usage menu; \`inspect\` is a standalone diagnostic (with optional one-shot fixes) invoked explicitly; \`switch-org\` is a standalone account action (requires auth) invoked explicitly; \`db-snapshot\` is only invoked explicitly; \`templates\` is only invoked explicitly; \`analyze-repo\` is a standalone, **non-interactive** batch action (requires auth) invoked explicitly: it scans, picks the top few candidates, and reports source locations and replay dependencies, asking nothing and editing no code).
-
-**Natural-language aliases:** "set up cloud replay" / "replay on GitHub" \u2192 \`cloud\`; "explain Bitfab" \u2192 \`explain\`; "trace a new workflow" / "instrument another function" \u2192 \`instrument\`; "adjust what is captured" / "re-instrument" \u2192 \`modify\`; "why are my traces missing" \u2192 \`inspect\`; "switch org" \u2192 \`switch-org\`; "set up database snapshots" \u2192 \`db-snapshot\`; "analyze the repo" \u2192 \`analyze-repo\` (read-only source recommendations).
-
-When instrumenting a workflow, **its instrumentation and replay pipeline are written together in the same cycle** after the workflow is selected (see Instrument's write-instrumentation step). The standalone \`replay\` mode remains available for coverage-verification and backfill.
-
-**Preserve the project's capture opt-out.** When initialization sets \`captureEnabled: false\` / \`capture_enabled=False\`, keep framework handlers, processors, callbacks, middleware, and wrappers installed so the application continues to run normally, but verify that ordinary execution produces no client-owned records, including local BAML calls. Replay and seed modes are explicit recording operations and continue to produce records. Never "fix" an opt-out by removing an integration or preventing the wrapped framework call from running.
-{{#plugin-dir-lookup}}
-**Before running plugin commands below**, resolve \`BITFAB_PLUGIN_DIR\` in the shell. {{editor}} does not inject a plugin-root env var, so you must determine it. Copy and run this block verbatim, it auto-detects whichever install is active:
-
-{{pluginDirLookup}}
-
-If the block prints \`ERROR: Bitfab plugin not installed\`, the user hasn't installed the plugin yet, stop and tell them to install it. Otherwise proceed. The commands live at \`$BITFAB_PLUGIN_DIR/dist/commands/*.js\`.
-{{/plugin-dir-lookup}}
-**SDK reference:** https://docs.bitfab.ai is the source of truth for SDK install, initialization, API surface, and replay. Every docs path below ends in \`.md\`: that suffix returns the page as plain markdown (no HTML chrome), so fetch the URLs exactly as written. Fetch in this order before writing any code, do not improvise from memory:
-- **Canonical API surface (preferred for agents):** the dense reference pages at \`/reference/typescript.md\`, \`/reference/python.md\`, \`/reference/ruby.md\`, \`/reference/go.md\`. These list every public export, signature, type, default, and error semantic, no tutorials, no prose. Read these first.
-- **Default to opt-out tracing.** For TypeScript, opt-out tracing always comes with the build transform: without it a \`withTrace\`/\`trace\` root records only itself, so a replay records and mocks nothing beneath the root and runs every read and write there for real. Wire the matching \`@bitfab/sdk/transform\` build adapter included with the SDK without being asked, then use \`withTrace\`/\`trace\` for the workflow root and \`withNode\`/\`node\` only where a discovered call needs naming, typing, capture, finalization, or replay-mocking policy. For Python 3.12+, use \`@client.trace\` and \`@client.node\` the same way. Opt-in \`withSpan\`/\`span\` remains supported, but setup chooses it only when opt-out is technically impossible: Ruby, Go, Python before 3.12, a TypeScript build path for which the documented transform adapters truly cannot be wired, or a live streaming root whose output opt-out tracing cannot finalize without changing behavior. Framework handlers, processors, and their generated spans are compatible descendants of an opt-out root and are never by themselves a reason to choose spans. Keep the framework integration and use \`withNode\`/\`node\` for first-party calls that need explicit policy. Existing manual spans in the selected call stack are also not a reason to fall back. Convert that whole call stack to one opt-out surface. Before converting a span-bearing helper in place, inspect every production caller and confirm each caller belongs to the same opt-out surface; a helper shared with an opt-in caller requires a disjoint trace boundary or explicit refactor confirmation. Remove redundant span wrappers and replace policy-bearing spans with nodes. Preserve their names, types, capture controls, finalizers, and replay-mocking behavior. TypeScript \`withNode\` requires a named function, so preserve an existing name or use an additive named function form; stop for refactor confirmation if naming it would require a non-additive rewrite. Never put \`withSpan\` beneath \`withTrace\`. The SDK raises \`MixedTracingError\`. Name all three primitives when fetching a reference page so the fetched guidance cannot collapse back to spans alone.
-- **Cross-SDK shared semantics:** \`/reference/overview.md\` (invariants), \`/reference/span-types.md\` (the \`SpanType\` enum), \`/reference/http.md\` (wire protocol).
-- **Framework integrations (fetch when a framework is detected in step 1 of Instrument):** {{frameworkDocsPaths}}. Each page documents the SDK's native handler/processor/wrapper for that framework, which is usually preferable to hand-wrapping every node/agent call with \`withSpan\`/\`@span\`.
-- **Tutorials / walkthroughs / replay registry module template:** the language-specific documentation pages (\`/typescript-sdk.md\`, \`/python-sdk.md\`, \`/ruby-sdk.md\`, \`/go-sdk.md\`). Use these for the copy-pasteable replay registry module and the replay output contract. During Instrument, fetch the Replay section before Instrument's write-instrumentation step so the replay registry module can be written alongside the instrumentation in the same cycle without re-fetching.
-
-**MCP tools:** Use the plugin tools for authentication, trace functions, trace search, organizations, database connection status, and templates as specified by each step.
-
-
-**Product pages:** Link to the existing app pages for experiments, datasets, and other dashboard features. Use /plugin only for automatic-close login and template previews. Page commands print one JSON line with \`event: "link"\` and \`url\`, then exit. Relay the URL in chat. The user reports review decisions in chat; fetch current saved state with MCP before continuing. Never treat printing a link or closing a browser tab as approval.`,
-  entries: {
-    wizard: "login/status-check",
-    explain: "explain/overview",
-    login: "login/status-check",
-    "session-logs": "session-logs/ask-consent",
-    instrument: "login/status-check",
-    modify: "modify/gather-existing",
-    inspect: "inspect/status-check",
-    "switch-org": "switch-org/status-check",
-    replay: "replay/gather-keys",
-    cloud: "cloud/inspect",
-    "db-snapshot": "db-snapshot/preflight",
-    templates: "templates/pick-function",
-    "analyze-repo": "analyze-repo/preflight"
-  },
-  defaultMode: "wizard",
-  modeHints: {
-    wizard: "Run login, then instrument workflows until the user is done.",
-    explain: "Explain what Bitfab is and what each mode does (read-only, no login).",
-    login: "Authenticate for setup and instrumentation.",
-    "session-logs": "Opt in or out of session log collection (no login required).",
-    instrument: "Instrument AI workflows with Bitfab tracing.",
-    modify: "Modify an existing trace setup (add context, change depth, or move the root).",
-    inspect: "Diagnose (and offer to fix) your tracing setup: auth, what's instrumented, plugin/SDK freshness, replay coverage, trace arrival.",
-    "switch-org": "Switch which Bitfab org the plugin reads and writes (replaces the local API key).",
-    replay: "Create or update replay registry modules for instrumented workflows.",
-    cloud: "Run your normal replay on your own GitHub Actions by adding --cloud: same options and exit code, with a short summary of the result. One workflow file in the repository; no Bitfab repository connection or GitHub CLI required.",
-    "db-snapshot": "Set up per-trace database snapshots so replay runs against the DB state at trace time (TypeScript, Python, Ruby).",
-    templates: "Iterate on the span-rendering templates for one trace function.",
-    "analyze-repo": "Read-only discovery: scan source, rank the top workflows to instrument, and report recommendations without creating artifacts or changing code."
-  },
-  // Claude compiles to a pure-dispatcher orchestrator plus one sub-skill per
-  // phase (tail-call dispatch). Cursor and Codex stay monolith.
-  compile: {
-    mode: { default: "monolith", claude: "split-chain" },
-    inlinePhases: []
-  },
-  variables: {
-    ...SHARED_VARIABLES,
-    ...FRAMEWORK_VARIABLES,
-    ...REPLAY_REGISTRY_VARIABLES,
-    /**
-     * Tool-call syntax for spawning the 11b replay-pipeline subagent. Claude
-     * Code's Task tool is invoked as `Agent(subagent_type="...")`; Cursor has
-     * subagent capability but uses different invocation, so we describe it
-     * generically and let the agent pick its own dispatch syntax.
-     */
-    subagentInvocation: {
-      claude: 'one `Agent(subagent_type="general-purpose")` call',
-      default: "a parallel subagent dispatch"
-    }
-  },
-  appendices: [
-    {
-      id: "refactor-confirmation",
-      title: "Refactor confirmation (applies to Instrument's workflow-selection step, Replay's non-replayable-root step, and any write-instrumentation step that turns out non-additive)",
-      body: `Whenever the user picks "refactor to extract a pure core" (or any option that modifies existing functions/call sites, not just adds new wrappers), you must:
-
-1. **Build a refactor plan** listing:
-   - **Flavor**: **visibility** (extract + export, logic unchanged) or **structural** (new pure-core fn with serializable inputs, may require callers to construct them). Most cases are visibility.
-   - **Source**: the function(s) that will be modified, with file path and current signature
-   - **Extraction**: the new function name, its signature, and (for visibility refactors) an explicit note that the logic moves unchanged
-   - **Trace wrap**: which function will carry the \`getFunction(...)\` / SDK trace wrap after the refactor
-   - **Call sites**: every caller that will be rewritten, with file path and line range
-
-2. **Present the plan verbatim** to the user, in the same format above.
-
-3. **{{askVerbCap}}** with exactly two options:
-   - **"Apply refactor"**: proceed to write the changes
-   - **"Cancel"**: return to the previous {{askNoun}} (Instrument's workflow-selection (a)/(b)/(c), or Replay's non-replayable-root three-option prompt) so the user can pick a different resolution
-
-Never modify existing code on a refactor path without completing this three-step confirmation. Adding new instrumentation wrappers to unchanged functions is not a refactor and does not need this confirmation (purely-additive instrumentation). But if the write-instrumentation step itself turns out to require modifying, re-implementing, or hand-reconstructing an existing call to seat a root (the wrap is not actually additive), that IS a refactor: stop and run this three-step confirmation before touching the code.`
-    },
-    {
-      id: "reference",
-      title: "Reference",
-      body: "### Instrumentation requirements\n\nRead function signatures and bodies before instrumenting. Instrument the real production path. Keep additions behavior-preserving; preserve call order, argument and return types, error handling, streaming, and time-to-first-token. Use framework-native handlers/processors where documented. Keep one trace function key per coherent workflow, and implement its replay callable during the same cycle. Mock external reads and unsafe side effects using the SDK replay controls; keep model calls live. For non-additive refactors, follow the refactor-confirmation appendix. No persisted planning document or extra approval is required for authorized additive instrumentation."
-    }
-  ],
-  phases: [
-    {
-      id: "cloud",
-      title: "Cloud replay",
-      stepStyle: "list",
-      intro: "Run replay in the customer's GitHub Actions. Use this standalone mode for 'setup cloud', 'set up cloud replay', or 'replay on GitHub'. Do not enter login or connect a repository to Bitfab. Normal replay still uses a Bitfab API key on the runner.",
-      steps: [
-        {
-          id: "inspect",
-          kind: "action",
-          title: "Inspect the replay environment",
-          toolCalls: ["bash", "read", "glob", "grep", "ask"],
-          body: `Cloud replay is the user's normal replay plus --cloud: every replay option works the same, the runner replays a snapshot of their working tree (changed files, plus new files git does not ignore) from the same directory, and the command prints the replay's progress and a short summary of its result (experiment ID and URL, replayed, same, changed, and errored counts, and each errored trace with its error), then exits with its exit code. Every trace's input and output are in the experiment in Bitfab; read them through the Bitfab MCP tools, as after a local replay. --cloud-full-output prints the whole result instead, and is refused on a public repository. The code ships inside the SDK, and the repository keeps one file: .github/workflows/bitfab-replay.yml, which holds only settings.
-
-Run the installed SDK's bitfab-run-scenarios --cloud --help; if the command is missing or does not list --cloud-preview, upgrade the SDK through bitfab:update first. Check that the git origin is github.com and that Node.js 18+ is on PATH as node (macOS or Linux); the Python, Ruby, and Go SDKs run their cloud helper with it. GitHub access needs no GitHub CLI: the SDK uses gh when it is logged in, otherwise GH_TOKEN or GITHUB_TOKEN, otherwise the github.com credential git stores. Without any of them, or when that account cannot read or push to the repository, a replay still runs as long as git can push and the workflow also starts on a push to a bitfab-replay/ branch (--cloud-init writes that trigger and --cloud-update adds it): the command warns that it gets no updates, prints the Actions page to watch, and returns once the branch is pushed. That run uses the workflow's BITFAB_API_KEY secret, and the user deletes the snapshot branch once it finishes. --cloud-full-output, --cloud-allow-file, and --cloud-ref still need GitHub access. When the repository still has .bitfab/cloud.json from an older SDK, the SDK says to delete it and the old workflow and run --cloud-init again; show the user the old file's settings first.
-
-Read the existing GitHub Actions, lockfiles, replay registry, and environment-variable NAMES; never read or print secret values. Note what the replay needs beyond an install (build or code-generation steps, services, the working directory) and which environment variables it reads from secrets. For database reads, prefer database branching: it needs no database secret, but only works when every registry entry that reads the database sets dbBranch and the application takes its connection per call from the replay branch URL (getCurrentReplayBranch().databaseUrl, or the Python, Ruby, or Go equivalent); offer db-snapshot mode when either piece is missing. Do not silently give replay production side effects.
-
-Say plainly which identity the runner uses: only the credentials in its GitHub secrets, never the user's. Local gcloud or AWS logins do not travel to the runner; when a secret is a service account, ask for its email (never the key) and, when the user's CLI is logged in, check it can read what replay reads, such as gcloud storage ls gs://<bucket> --impersonate-service-account=<email>.
-
-State who can start a replay: once GitHub registers the workflow, anyone with write access can dispatch it on any branch, and that run receives every secret it reads. Recommend a GitHub Environment with required reviewers (environment: bitfab-replay, set with --environment bitfab-replay), and name the tradeoff that every replay then waits for an approval. Ask only about unresolved choices (secret names, the Environment). Never ask for secret values in chat.`,
-          next: "cloud/install"
-        },
-        {
-          id: "install",
-          kind: "action",
-          title: "Write the cloud replay workflow",
-          toolCalls: ["bash", "read", "write", "edit", "ask"],
-          body: `From the directory where replay normally runs, run the SDK's bitfab-run-scenarios --cloud-init with --secret <NAME> for each environment variable the replay reads from a secret (BITFAB_API_KEY is always included), --environment <name> when chosen, and --check "<command>" when replay reads a bucket or service with its own credentials. It detects the runtime, package manager, install command, and replay command (for Go, the program that calls RunCloudReplayCLI), writes the workflow, and returns next: the remaining steps with the exact secret names and the page to create them on. Work through that list with the user.
-
-Edit the workflow directly for anything detection missed, such as a build step, code generation, a monorepo install filter, or a service, and pin any added action to a commit SHA. When the user normally starts replay through a wrapper that sets environment variables, add them to the replay step's env. Every variable read from a secret stays in that env as a GitHub expression reading secrets.<name>, which is how --cloud-secrets and the runner's empty-secret check find them; a secret stored under another name is mapped directly, such as OPENAI_API_KEY reading secrets.EVAL_OPENAI_API_KEY, and a non-secret value reads vars.<name>. When a setup step needs a credential file, write it under $RUNNER_TEMP with umask 077 and export its path through $GITHUB_ENV; do not use google-github-actions/auth or similar actions that write the key into the checked-out workspace. Do not copy deployment steps or secret values into the workflow.
-
-For BITFAB_API_KEY, have the user create a dedicated key for the runner on the Bitfab dashboard's API keys page, in the organization that holds the registry's traces, named for what it is (such as "GitHub cloud replay"), and set it by hand. Each replay started with bitfab-run-scenarios --cloud runs as whoever started it, through a one-time token in the key_id input that only a run of that workflow, on that replay's branch, in that repository can trade for a short-lived key, which it proves with GitHub's OIDC token for the run. This secret is the key a run falls back to when no token can be passed, such as a dispatch from another workflow. Keep the key_id input, the id-token: write permission, and the push trigger with the replay job's if: condition that --cloud-init writes; a replay started through the GitHub API marks its snapshot commit [skip actions] so the push starts nothing, and the condition skips the push run an older SDK's snapshot would start, so each replay runs once. When a workflow already exists, run --cloud-update (the same command as --cloud-init) anyway: it adds a missing key_id input and id-token: write permission, removes the BITFAB_REPLAY_BITFAB_API_KEY line older SDKs wrote (it made GitHub hand the runner every secret in the repository), leaves the rest alone, and lists anything it could not place for you to add by hand. Its result also lists in oldKeySecrets any BITFAB_REPLAY_KEY_* secrets an older SDK left in the repository, each a copy of the Bitfab API key of whoever started that replay. Name them to the user and ask once whether to delete them; on yes, run --cloud-update --remove-old-key-secrets, which returns removedOldKeySecrets and lists any it could not delete with the page to delete them on. For the other secrets, when local environment files define them, ask once whether to copy them, then run bitfab-run-scenarios --cloud-secrets --env-file <file> --dry-run, then without --dry-run. It pipes values to gh on standard input, creates a missing Environment, and without the GitHub CLI returns createByHand with the page to create them on; relay that list instead of treating it as a failure. Never hand-extract a value with grep, cut, or a shell variable. Warn before copying a value a runner cannot use, such as a localhost URL. Setting secrets needs the same explicit authorization as any other remote write.
-
-Each replay pushes a temporary bitfab-replay/<UUID> branch. For each push-triggered workflow or deployment in reviewPushTriggers, offer to exclude those branches: branches-ignore: [bitfab-replay/**] on a push trigger (or a last !bitfab-replay/** entry when it already lists branches), and git.deploymentEnabled {"bitfab-replay/**": false} in vercel.json. Ask before changing existing CI or deployments.`,
-          next: "cloud/verify"
-        },
-        {
-          id: "verify",
-          kind: "action",
-          title: "Verify and hand off",
-          toolCalls: ["bash", "read", "ask"],
-          body: `Validate the workflow (actionlint when available). GitHub must register it before it can be dispatched: merging it to the default branch once does that, and after that each replay runs the copy in its own snapshot, so later edits apply without merging. Do not push, merge, or change repository settings without authorization.
-
-Verify with the replay command the user already runs. First add --cloud --cloud-preview, which pushes nothing and lists the changed and new files the snapshot would carry; review them for anything that should not leave the machine, since filename screening is not a secret scanner, and have the user gitignore it. Once the workflow is merged and secrets are set, and remote runs are authorized, run the same command with --cloud --dry-run: a real run that replays nothing but receives the secrets, stops on any empty secret, runs the --check command, and resolves the traces. Then, only when a replay is authorized, run with --cloud alone.
-
-From an agent session always add --cloud-detach, since a replay can run for hours and a single tool call stops after about ten minutes: it prints the experiment's link and returns while the replay runs on GitHub. Once it finishes, read the results with {{tool:getExperiment}} and {{tool:listExperimentTraces}}. --cloud-status <execution UUID> shows whether a GitHub run failed before its experiment appeared; --cloud-cancel and --cloud-cleanup stop and clean up a run. --cloud-timeout <minutes> stops one replay early and keeps finished traces. --cloud-env NAME=VALUE (repeatable) sets a non-secret environment variable for one replay; secrets go in the workflow's env and --cloud-secrets. When the snapshot refuses a credential-like file the user confirms is safe to upload, such as a test certificate, --cloud-allow-file <path> (repeatable, private repositories only) lets it in. Report separately whether the workflow is written, secrets are set, the workflow is merged, the preview was reviewed, the dry run passed, and a real replay completed.`,
-          next: "cleanup/finish"
-        }
-      ]
-    },
-    {
-      id: "login",
-      title: "Login",
-      stepStyle: "list",
-      intro: "Authenticate with Bitfab and retrieve the API key.",
-      steps: [
-        {
-          id: "status-check",
-          kind: "branch",
-          toolCalls: ["bash"],
-          commandCalls: ["status"],
-          title: "Run the status check",
-          body: `Run the status check:
-
-\`\`\`bash
-{{command:status}}
-\`\`\`{{#no-startup-banner}}
-
-If the output includes \`v<X> available, run ... to update\`, surface that line verbatim to the user once before proceeding; do not block on it.{{/no-startup-banner}}
-
-If **already authenticated**, skip to step {{step:login/get-api-key}}.`,
-          branches: [
-            {
-              when: "already authenticated",
-              next: "login/get-api-key"
-            },
-            {
-              when: "not authenticated",
-              next: "login/run-login"
-            }
-          ]
-        },
-        {
-          id: "run-login",
-          kind: "branch",
-          toolCalls: ["bash"],
-          commandCalls: ["login"],
-          title: "Run the login script",
-          body: "If not authenticated, run {{command:login}} as a long-running background process. Immediately relay its sign-in URL to the user. Poll the process while keeping the conversation available. The command automatically opens a sign-in window and exits after authentication, or after ten minutes. The printed link is available if the window cannot open. On failure, report the error and let the user retry. Never print or request API keys in chat.",
-          branches: [
-            {
-              when: "login succeeds",
-              next: "login/get-api-key"
-            },
-            {
-              when: "login fails, errors, or times out",
-              next: "cleanup/finish"
-            }
-          ]
-        },
-        {
-          id: "get-api-key",
-          kind: "action",
-          toolCalls: ["apiKey"],
-          title: "Retrieve the API key",
-          body: `Call {{tool:apiKey}} to retrieve the API key, **NEVER print or log the full key**. Stored at \`~/.config/bitfab/credentials.json\`, used for the \`BITFAB_API_KEY\` environment variable.
-
-**If {{tool:apiKey}} is not available in this session**, {{^amp}}the MCP server is switched off, not broken: it ships inside this plugin, so an absent tool is a setting rather than a failed install.{{/amp}}{{#amp}}the Bitfab plugin did not load, so its tools never registered.{{/amp}} Say so and hand the user the fix below; do not diagnose further, and do not fall back to drafting anything by hand.
-
-{{#claude}}Tell them to run \`/mcp\`, enable **Bitfab**, then re-run this skill. The tools load into the running session, so nothing is lost. Do **not** suggest restarting: the setting is stored per project and survives a relaunch, so they would come back just as stuck. Ignore \`claude mcp list\` here, it health-checks the server in its own process and prints \`Connected\` even when this session cannot reach it.{{/claude}}{{#cursor}}Tell them to re-enable the Bitfab MCP server in their editor's MCP settings, then re-run this skill.{{/cursor}}{{#codex}}Tell them to re-enable the Bitfab MCP server in their editor's MCP settings, then re-run this skill.{{/codex}}{{#amp}}Tell them to run \`plugins: reload\` from the command palette (Ctrl-O), or restart Amp, then re-run this skill. \`amp plugins list\` shows whether the Bitfab plugin loaded and, if not, why.{{/amp}}
-
-Then **stop**, the same way a failed login stops. Do not fall through to the remaining steps: every phase after this one needs these tools, so continuing only moves the failure further from its cause.`,
-          next: "login/ask-session-log-consent"
-        },
-        {
-          id: "ask-session-log-consent",
-          kind: "action",
-          toolCalls: ["bash", "ask"],
-          title: "Ask for session log consent (first login only)",
-          body: `Check whether session log consent has already been recorded:
-
-\`\`\`bash
-{{command:sessionLogConsent}} get
-\`\`\`
-
-If the output is already \`true\` or \`false\`, skip the prompt and continue. If the output is \`null\`, {{askVerb}}:
-- **Question:** "Allow Bitfab to collect session logs?"
-- **Description:** Used to diagnose issues and improve the product.
-- **Options:** "Allow" / "Don't allow"
-
-Save the answer (replace \`CONSENT\` with \`true\` or \`false\`):
-
-\`\`\`bash
-{{command:sessionLogConsent}} set CONSENT
-\`\`\``,
-          next: {
-            byMode: {
-              wizard: "explain/overview",
-              explain: "cleanup/finish",
-              login: "cleanup/finish",
-              "session-logs": "cleanup/finish",
-              instrument: "instrument/detect-language",
-              modify: "cleanup/finish",
-              inspect: "cleanup/finish",
-              "switch-org": "cleanup/finish",
-              replay: "cleanup/finish",
-              cloud: "cleanup/finish",
-              "db-snapshot": "cleanup/finish",
-              templates: "cleanup/finish",
-              "analyze-repo": "cleanup/finish"
-            }
-          }
-        }
-      ]
-    },
-    {
-      id: "explain",
-      title: "Explain",
-      stepStyle: "list",
-      intro: 'Teach the opt-out tracing and replay primitives the user instruments with. Read-only, no code changes, no browser interaction. Runs inside `wizard` (right after Login, before the approach question) and standalone via `{{cmd}}setup explain` (or natural-language asks like "what is Bitfab" / "explain Bitfab"), which needs no authentication.',
-      steps: [
-        {
-          id: "overview",
-          kind: "action",
-          title: "Explain the primitives, and in `explain` mode the modes too",
-          body: `Render the block below **verbatim** as a single message, as formatted markdown (do **not** wrap it in a code fence, do **not** reword it, and do **not** add a summary or an ASCII diagram). This is the education the rest of setup depends on: a user who does not understand \`withTrace\`, \`withNode\`, and \`replay\` cannot make the capture and replay decisions instrumentation asks of them. Do **not** authenticate, scan the codebase, {{#ask-user-question}}use {{askNoun}}{{/ask-user-question}}{{^ask-user-question}}ask any questions{{/ask-user-question}}, or edit anything here, in either mode.
-
-\`\`\`markdown
-**Purpose**
-
-Bitfab's SDK captures each instrumented method's inputs, outputs, and surrounding context as a trace at runtime. During development, developers and coding agents can inject captured trace data and modify code execution at the per-method level to test AI features end-to-end.
-
-**How to instrument**
-
-Bitfab provides opt-out tracing and safe replay during development. For TypeScript and Python 3.12+, the core primitives are:
-
-- \`withTrace(...)\` / \`trace(...)\` for one workflow root
-- \`withNode(...)\` / \`node(...)\` to configure a discovered call
-- \`replay(...)\` to run recorded scenarios against current code
-
-Default to opt-out tracing. A trace root records its serializable inputs and output plus every first-party call beneath it. Most descendants need no wrapper. Add a node only when a call needs a name, type, capture override, finalizer, or replay-mocking policy. TypeScript requires the matching \`@bitfab/sdk/transform\` build adapter included with the SDK; setup configures it. Python requires 3.12+. Opt-in spans remain supported; setup uses them as the fallback for Ruby, Go, unsupported runtimes, and live streaming roots that opt-out tracing cannot finalize without changing behavior. Keep one tracing surface per call stack. Never mix \`withSpan\` beneath \`withTrace\`; the SDK rejects mixed tracing surfaces.
-
-\`replay\` calls into your trace root and can modify each captured descendant in one of five ways:
-
-1. Execute as normal
-2. Pass in inputs from the recorded trace
-3. Pass in modified inputs from the recorded trace
-4. Skip execution and return outputs from the recorded trace
-5. Skip execution and return modified outputs from the recorded trace
-\`\`\`
-
-If the user asks about a framework (or once one is detected later in setup), follow up by explaining how that framework maps onto the five cases above. The principles do not change; only the way it gets instrumented does.
-
-{{^mode:explain}}Stop there and continue to {{skill-ref:approach}}. Do not render the mode menu below: mid-setup, a menu of other modes is noise.{{/mode:explain}}
-
-{{#mode:explain}}Follow the block above with this one, as a code block, exactly as laid out:
-
-\`\`\`
-What you can run
-  {{cmd}}setup            Login, then instrument workflows until done
-  {{cmd}}setup explain    This overview (read-only)
-  {{cmd}}setup login      Authenticate with Bitfab
-  {{cmd}}setup instrument Wrap a new AI workflow with tracing
-  {{cmd}}setup modify     Adjust what an existing trace captures
-  {{cmd}}setup inspect    Diagnose + fix setup: auth, what's instrumented, SDK/plugin current, replay coverage, traces arriving
-  {{cmd}}setup switch-org Switch which org the plugin reads and writes
-  {{cmd}}setup replay     Create or update replay registry modules
-  {{cmd}}setup templates  Change how a trace function's spans render
-  {{cmd}}setup session-logs  Opt in/out of session log collection
-\`\`\`
-
-then close with one line: to start tracing, run \`{{cmd}}setup\`; to debug an existing setup, run \`{{cmd}}setup inspect\`. Then stop.{{/mode:explain}}`,
-          next: {
-            byMode: {
-              wizard: "approach/choose-driver",
-              cloud: "cleanup/finish",
-              explain: "cleanup/finish",
-              login: "cleanup/finish",
-              "session-logs": "cleanup/finish",
-              instrument: "cleanup/finish",
-              modify: "cleanup/finish",
-              inspect: "cleanup/finish",
-              "switch-org": "cleanup/finish",
-              replay: "cleanup/finish",
-              "db-snapshot": "cleanup/finish",
-              templates: "cleanup/finish",
-              "analyze-repo": "cleanup/finish"
-            }
-          }
-        }
-      ]
-    },
-    {
-      id: "approach",
-      title: "Approach",
-      stepStyle: "list",
-      intro: "Settle who does the instrumenting before any code is read or written. Runs once, in `wizard` mode only, after Login.",
-      steps: [
-        {
-          id: "choose-driver",
-          kind: "branch",
-          toolCalls: ["ask"],
-          title: "Ask whether to run the instrumentation or hand it over",
-          body: `The user is authenticated now. {{askVerbCap}} to settle who does the instrumenting:
-- **Question:** "Want me to walk you through instrumenting, or would you rather do it yourself?"
-
-{{branches}}
-
-Recommend **A** and say why in one line: it is the whole flow (SDK install, instrumentation, replay registry module). Ask this once; do not re-ask it later in the session.`,
-          branches: [
-            {
-              option: {
-                letter: "A",
-                label: "Walk me through it",
-                description: "I drive the instrumentation end to end, checking with you at each decision"
-              },
-              recommended: true,
-              next: "approach/whats-next"
-            },
-            {
-              option: {
-                letter: "B",
-                label: "I'll instrument myself",
-                description: "hand over the docs and stop, no scanning, no code changes"
-              },
-              next: "approach/self-serve-handoff"
-            }
-          ]
-        },
-        {
-          id: "whats-next",
-          kind: "action",
-          title: "Set expectations before the first decision",
-          body: `The user asked to be walked through it. **Before anything else** (before dispatching to {{skill-ref:instrument}}, before a single probe or file read), render the content of the block below **verbatim** as formatted markdown: no code fence, no rewording, no additions.
-
-\`\`\`markdown
-**What's about to happen next**
-
-- This wizard will guide {{editor}} on how to use the Bitfab plugin to analyze your repository. {{editor}} will then instrument your AI features and register their production entrypoints in a replay registry using the Bitfab SDK.
-- Whenever {{editor}} needs your input, it will prompt you
-- Setup takes about 10 - 17 minutes depending on how many features you want to instrument and how complex your AI features are.
-\`\`\`
-
-This is the user's only warning about what the skill is about to do to their repository and how long it takes. It has to reach them between saying "walk me through it" and the next question they get asked, so nothing, not the language detection, not the existing-usage report, may come first.
-
-Then go to {{skill-ref:instrument}} and start at its first step. The guided path ends here: do **not** continue into the self-serve handoff that follows, which belongs to option B and tells you to stop.`,
-          next: "instrument/detect-language"
-        },
-        {
-          id: "self-serve-handoff",
-          kind: "action",
-          title: "Hand over the docs and stop",
-          body: `The user is instrumenting on their own. Give them the pointers below in one short message, then **stop**: do not scan the codebase, read files, or edit anything.
-
-- **Docs:** https://docs.bitfab.ai, start with the SDK documentation for their language (\`/typescript-sdk\`, \`/python-sdk\`, \`/ruby-sdk\`, \`/go-sdk\`); each one covers install, initialization, wrapping a workflow, and the replay registry module. Name the language's page directly if the project's language is already obvious from the conversation; do not go read the repo to find out.
-- **API key:** their app needs \`BITFAB_API_KEY\` set in the environment it runs in before any trace will arrive. Tell them to get the key from the Bitfab MCP's \`get_bitfab_api_key\` tool. Do **not** call it yourself, and never print a key.
-- **Coming back:** \`{{cmd}}setup\` picks this flow back up, and \`{{cmd}}setup inspect\` diagnoses an instrumentation they wrote themselves (auth, what's instrumented, whether traces are arriving).
-
-Then go to {{skill-ref:cleanup}} and end the run there. Option B is a full stop: do **not** read on into the sections that follow, {{skill-ref:instrument}} included, and do not scan or edit anything on the way out.`,
-          next: "cleanup/finish"
-        }
-      ]
-    },
-    {
-      id: "session-logs",
-      title: "Session Logs",
-      stepStyle: "list",
-      intro: "Opt in or out of session log collection. Does not require authentication.",
-      steps: [
-        {
-          id: "ask-consent",
-          kind: "action",
-          toolCalls: ["bash", "ask"],
-          title: "Ask for session log consent",
-          body: `Check whether session log consent has already been recorded:
-
-\`\`\`bash
-{{command:sessionLogConsent}} get
-\`\`\`
-
-If the output is \`true\`, tell the user session logs are currently **enabled**. If \`false\`, tell the user session logs are currently **disabled**. If \`null\`, tell the user no preference is recorded yet. Then {{askVerb}}:
-- **Question:** "Allow Bitfab to collect session logs?"
-- **Description:** Session logs help us diagnose issues and improve the product. They include prompts, responses, and tool calls from sessions where Bitfab tools are used.
-- **Options:** "Allow" / "Don't allow"
-
-Save the answer (replace \`CONSENT\` with \`true\` or \`false\`):
-
-\`\`\`bash
-{{command:sessionLogConsent}} set CONSENT
-\`\`\`
-
-Confirm the change to the user.`,
-          next: "cleanup/finish"
-        }
-      ]
-    },
-    {
-      id: "instrument",
-      title: "Instrument",
-      stepStyle: "list",
-      intro: "Instrument the codebase with Bitfab tracing. Requires authentication (run Login first if needed).\n\nBitfab captures every AI function call, inputs, outputs, and errors, so you can see exactly what your AI is doing and discover what's going wrong. The goal is to have enough context in each trace to tell whether a call succeeded or failed, and why.\n\n**Detection and search below are mechanical: run the probes and report what you found, without narrating each command. Combine related read-only checks into one command (separate them with `;`, not `&&`, since a no-match `grep` exits non-zero and would abort an `&&` chain) and read multiple files in a single batch; adaptive follow-up greps that depend on a prior result are expected. A risk, ambiguity, or unexpected finding (unserializable inputs, a shim with lazy init, an ambiguous root) is never the narration to suppress: raise it immediately, even mid-probe.**",
-      steps: [
-        {
-          id: "detect-language",
-          kind: "action",
-          toolCalls: ["bash", "grep", "glob", "read"],
-          title: "Detect the project language and frameworks",
-          body: `**Detect the project language** (TypeScript, Python, Ruby, or Go). In a monorepo, identify which directories are **applications** (services, APIs, agents) vs **libraries** (SDKs, shared packages). Focus on application directories. **The only output of this step is that language-and-framework verdict; finding the AI workflows to instrument comes later, at step {{step:instrument/choose-discovery}}, so a grep hit here is a framework signal, not a workflow to read and characterize.** Also scan imports and package manifests for supported framework signals, and note which framework each application directory uses, step {{step:instrument/read-sdk-reference}} fetches the matching framework page alongside the language reference:
-{{frameworkDetectionBullets}}`,
-          next: "instrument/search-existing"
-        },
-        {
-          id: "search-existing",
-          kind: "branch",
-          toolCalls: ["grep", "glob", "ask"],
-          title: "Search for existing SDK usage",
-          body: `**Search for existing SDK usage** (\`withTrace\`, \`trace\`, \`withNode\`, \`node\`, \`withSpan\`, \`@span\`, \`bitfab_span\`, \`client.Span\`, \`getFunction\`, \`get_function\`, and the TypeScript transform/build adapter). In a monorepo, search **each application directory separately**: a root-level search can miss subdirectories. Classify each result as opt-out tracing, framework auto-capture, or opt-in spans. Existing spans elsewhere in the repository do not establish a house style for new instrumentation.
-- If found: {{askVerb}}, **listing the existing trace function keys inside the question's own text** (\`<key>\` \xB7 its root function, or its handler registration site for handler-only keys), so the user picks against the actual list instead of a message scrolled above the prompt:
-
-{{branches}}
-
-  **B and C are both free-text options, and this is the earliest point either answer can land.** Say so in the question: they can type a workflow to instrument, or the key of an existing trace to change, instead of picking anything.
-  - **B (a target to instrument)**: carry that target through the SDK install and doc steps and treat the discovery question at step {{step:instrument/choose-discovery}} as already answered by it, then read just that location at step {{step:instrument/read-target}}. Without this option a user who already knows their target has to answer "search" here, sit through the install, and then answer the same question again four steps later, which is asking them to repeat themselves.
-  - **C (an existing key to change)**: the keys are right there in the question, so a named key routes to the Modify phase with the target already settled, and Modify is told to skip both the search you just ran and its own which-function question when it arrives holding a key. Only a bare C leaves Modify to ask.
-
-  **There is deliberately no "done, finish setup" option here.** The user invoked setup and nothing has been instrumented this session, so an exit offered as a peer of the two real options invites them to undo the thing they just asked for. A user who genuinely wants out says so in free text, which is the last of the runtime routes below; do not manufacture a menu item for it.
-
-  Routes that are conditions rather than options:
-
-{{whens}}
-- **If usage routes through a project-local shim** (a wrapper file that re-exports \`withTrace\` / \`trace\` / \`withNode\` / \`node\` / \`withSpan\` / \`@span\` / \`bitfab_span\` / \`getCurrentTrace\` / \`getCurrentSpan\` with custom init, often named \`lib/bitfab.*\` or after a predecessor SDK such as \`lib/simforge.*\`), audit the shim before instrumenting anything new. The shim must (a) construct the SDK client (\`new Bitfab(...)\`, \`bitfab_init()\`, \`Bitfab::Client.new\`, etc.) at module load, **synchronously**, never lazily inside the wrapped function; and (b) hand off to the SDK trace, node, or span call synchronously, with no \`await\` between the user's entry to the shim and that SDK call. Lazy or async client init (e.g. \`await getOrCreateTraceFunction(key)\` inside the wrapped body) breaks the SDK's nesting context (TypeScript \`AsyncLocalStorage\`, Python \`contextvars\`) under any parallel fan-out (\`Promise.all\`, \`Promise.allSettled\`, \`asyncio.gather\`, parallel workers): captured calls become separate top-level traces instead of nesting inside their caller. Fix the shim before instrumenting anything new. (Direct callers of the SDK with no shim already satisfy this rule, skip the audit.)
-- If not found: **proceed to step {{step:instrument/get-api-key}}**: no SDK usage does NOT mean nothing to instrument, it means the SDK hasn't been installed yet. NEVER conclude "nothing to instrument" before completing step {{step:instrument/explain-trace-boundary}}.`,
-          branches: [
-            {
-              when: "no existing SDK usage found",
-              next: "instrument/get-api-key"
-            },
-            {
-              option: {
-                letter: "A",
-                label: "Search for more workflows",
-                description: "find workflows that aren't traced yet"
-              },
-              recommended: true,
-              next: "instrument/get-api-key"
-            },
-            {
-              option: {
-                letter: "B",
-                label: "I'll name the workflow to instrument",
-                description: "type the file, function, or directory and I read only that, no codebase scan"
-              },
-              next: "instrument/get-api-key"
-            },
-            {
-              option: {
-                letter: "C",
-                label: "Change what an existing trace captures",
-                description: "adjust what one of the keys above records; type its key to go straight to it"
-              },
-              next: "modify/gather-existing"
-            },
-            {
-              when: "the user says in free text that they are done and want no changes",
-              next: {
-                byMode: {
-                  wizard: "cleanup/finish",
-                  explain: "cleanup/finish",
-                  login: "cleanup/finish",
-                  "session-logs": "cleanup/finish",
-                  instrument: "cleanup/finish",
-                  modify: "cleanup/finish",
-                  inspect: "cleanup/finish",
-                  "switch-org": "cleanup/finish",
-                  replay: "cleanup/finish",
-                  cloud: "cleanup/finish",
-                  "db-snapshot": "cleanup/finish",
-                  templates: "cleanup/finish",
-                  "analyze-repo": "cleanup/finish"
-                }
-              }
-            }
-          ]
-        },
-        {
-          id: "get-api-key",
-          kind: "action",
-          toolCalls: ["apiKey"],
-          title: "Use or retrieve the API key",
-          body: "Use the API key from the Login phase (or retrieve it now if already authenticated)",
-          next: "instrument/read-sdk-reference"
-        },
-        {
-          id: "install-sdk",
-          kind: "action",
-          toolCalls: ["bash", "read", "edit"],
-          title: "Install the SDK",
-          body: `**Say one line before you install anything.** This is the deliberate exception to the "do not pre-announce" execution-style rule, and the only one in this phase. The workflow and application workspace are settled now. Name both, then say that you are installing the SDK and opt-out capture support and setting the API key before instrumenting that workflow. One line, nothing around it, then get on with it.
-
-**Install the SDK now.** Detect the project's package manager from its manifest (\`pyproject.toml\` \u2192 \`uv\`/\`poetry\`; \`package.json\` \u2192 \`pnpm\`/\`npm\`/\`yarn\`/\`bun\`; \`Gemfile\` \u2192 \`bundle\`; \`go.mod\` \u2192 \`go get\`; \`requirements.txt\` \u2192 edit file + \`pip install -r\`) and run its canonical add command, do NOT stop to ask about version pinning, dependency groups, package publishing, or whether a supported transform adapter should be added. The user's request to instrument authorizes the dependencies and build wiring required by the selected approach. Prefer \`uv add\`/\`poetry add\` over bare \`pip install\` (bare \`pip install\` doesn't persist to pyproject.toml). In monorepos, scope to the correct workspace (e.g. \`pnpm add --filter <pkg>\`, or cd into the app directory first), running from the repo root will install into the wrong package. Install the SDK as a runtime dependency whenever instrumented code ships or executes from the package, including published libraries and CLIs. Use a development dependency only when the instrumented code is excluded from the published/runtime artifact. Then set the \`BITFAB_API_KEY\` environment variable.
-
-**Install opt-out capture support at the same time, without being asked.** Never set up a TypeScript \`withTrace\`/\`trace\` root without its transform adapter. Without the adapter only the root is recorded, so a replay records and mocks nothing beneath the root, runs every read and write there for real (including against the developer's real database), and reports results that mean nothing. The SDK's missing-transform warning is not a substitute for wiring it. For TypeScript, the SDK already includes every transform adapter; do not install a second transform package. Wire the matching \`@bitfab/sdk/transform\` adapter into the actual server build before instrumenting. Inspect the build tool and use the matching documented adapter. For Next.js, wrap the existing config with \`@bitfab/sdk/transform/next\` while preserving existing wrappers such as Sentry; do not replace or bypass them. For tsup, add the \`@bitfab/sdk/transform/esbuild\` plugin to the existing tsup esbuild options. For direct Node or \`tsx\`, update the real start command to register \`@bitfab/sdk/transform/register\`. The package also ships documented adapters for Vite, Rollup, webpack, Rspack, Rsbuild, Rolldown, Bun, SWC, Babel, Nest, and the TypeScript compiler. Verify the transformed build path covers the production entrypoint, then confirm the wiring by reading back the build config or start command and finding the adapter import in it. Do not call a build unsupported until you have checked these adapters and the language guide. For Python, verify the runtime is 3.12+ before choosing \`trace\`/\`node\`. Fall back to opt-in spans only when the language/runtime or build path truly cannot support subtree capture, or when the selected root returns a live stream that opt-out tracing cannot finalize without changing behavior. A published package, a framework-generated span model, or the need to add a supported transform adapter is not a fallback reason. State the concrete technical blocker to the user and keep the whole selected call stack on one tracing surface.
-
-**Keep organization-specific keys isolated.** Inspect how the selected application already names and loads Bitfab keys before changing its client initialization. A TypeScript client whose configured \`apiKey\` is missing or resolves empty falls back to \`BITFAB_API_KEY\`. If this client intentionally uses a dedicated key for another organization or environment, also set \`captureEnabled\` from the presence of that dedicated key. Never rely on an empty dedicated key to disable tracing because the fallback can send traces to the organization bound to \`BITFAB_API_KEY\`. Do not replace an existing general-purpose \`BITFAB_API_KEY\` when the application deliberately keeps these destinations separate.
-
-**Tell the user what you did.** Pick the env-handling approach that fits the project's existing convention. Whatever you do, surface it explicitly: name the file (with absolute path) or mechanism you used, so the user knows where the key now lives. Do not print the key value itself. If the key landed in a \`.env\`-style file, additionally tell the user that any already-running dev server, REPL, or test runner may need a restart to pick it up, since most file watchers reload code on save but not env files.`,
-          next: "instrument/read-signatures"
-        },
-        {
-          id: "read-sdk-reference",
-          kind: "action",
-          toolCalls: ["webFetch"],
-          title: "Read the SDK reference",
-          body: "**Read the SDK reference.** Fetch the dense canonical reference page first (`/reference/typescript.md`, `/reference/python.md`, `/reference/ruby.md`, or `/reference/go.md`) for every signature, type, default, and error semantic you need (initialization, `withSpan` / `@span` / `bitfab_span` / `client.Span`, the subtree primitives `withTrace` / `trace` and `withNode` / `node` in TypeScript and Python, `getFunction` / `get_function` / `GetFunction` / `bitfab_function`, `SpanType`, `getCurrentSpan`/`getCurrentTrace`, `wrapBAML`/`wrap_baml`). **Ask the page for all three primitives by name, not just spans**: the fetch returns an answer to your prompt rather than the page, so a prompt about `withSpan`/`@span` alone comes back documenting spans alone, and you will instrument without ever learning that `trace` (a root that captures every first-party call beneath it, no decorators) and `node` (naming, typing, capture, and replay-mock policy for one call inside that subtree) exist. If step {{step:instrument/detect-language}} detected a framework in this application directory, also fetch the matching framework page; it documents the handler/processor/wrapper the SDK exposes for that framework, which is usually preferable to hand-wrapping every node/agent call with `withSpan`/`@span`: {{frameworkReferenceList}}. Then fetch the language guide (`/typescript-sdk.md`, `/python-sdk.md`, `/ruby-sdk.md`, `/go-sdk.md`), including the Replay section for non-Go projects, for the install command, the multi-file project layout example, the BAML auto-instrumentation walkthrough, and the replay registry module template. Read the replay section upfront (not later) because step {{step:instrument/write-instrumentation}} reuses it to write the replay pipeline in the same cycle, and it should not re-fetch these pages. {{#web-fetch-tool}}Fetch all of these as parallel WebFetch calls in a single message (they are independent URLs, so do not fetch them one at a time), or ask the user to share the pages{{/web-fetch-tool}}{{^web-fetch-tool}}Fetch those pages (via web-fetch capability, in one batch since they are independent URLs, or ask the user to share them){{/web-fetch-tool}}. **Do not improvise instrumentation from memory**: the API has moved and guessing will produce broken code.",
-          next: "instrument/explain-trace-boundary"
-        },
-        {
-          id: "explain-trace-boundary",
-          kind: "action",
-          title: "Establish trace-boundary rules and serializability constraint",
-          body: `**Instrumentation must produce a replayable trace. There are exactly two ways to get one: (1) a \`withTrace\`/\`trace\` root, or an opt-in fallback root span, has serializable inputs; or (2) the workflow runs on a supported framework integration that records a replayable root ({{replayableRootHandlerNames}}), which captures the framework's own serializable input as the root. Establish one of these before writing any instrumentation. Trace-processor integrations ({{traceProcessorNames}}) are a special case: the processor auto-captures the agent run, but on its own records a root span with an empty input (verified against a live run: the OpenAI Agents agent span is the root and carries no recorded input), so the processor ALONE is NOT replayable. Pair it with its run wrapper ({{traceProcessorRootWrappers}}), a drop-in for the run call that opens a keyed root carrying the run input as a serializable argument, with the processor's spans nesting underneath, which turns it into case (1). In an opt-out workflow, use a \`withTrace\`/\`trace\` root and configure descendants with \`withNode\`/\`node\`; use a hand-written \`withSpan\`/\`@span\` root only for a documented opt-in fallback.**
-
-**The root exists so the replay harness can re-invoke it as a plain lambda with serialized inputs**: that's what makes traces searchable (a coherent unit of behavior) and replayable (runnable against current code). The root must own its state setup, not consume a pre-built stateful object the replay registry module can't reconstruct. Frameworks are the sharpest case (LangGraph compiled graphs, Claude Agent SDK clients, LangChain chains all require constructors + special setup), but the rule generalizes to anything stateful, configured SDK clients, prepared models, cached routers, DB sessions. The root is therefore the outer workflow function that **builds** the framework / stateful object + invokes it + processes the output (API handler, message processor, job runner, pipeline coordinator), almost never the SDK's \`run()\` / \`invoke()\` itself. Framework handlers and processors keep their native agent, LLM, and tool spans beneath the opt-out root; their span model complements subtree capture rather than replacing it. The replay callable rebuilds the framework/stateful object around the recorded root input. Put the opt-out trace root around the application workflow boundary whenever the runtime supports it, including when the workflow is mostly one framework invocation. Use \`withNode\`/\`node\` for first-party calls that need explicit naming, typing, capture, finalization, or replay-mocking policy. Use a hand-written root span only for a documented technical fallback, and never put it beneath an opt-out trace.
-
-**Wrap the code path that runs the real workload (serves traffic, processes the actual jobs), not an entrypoint that exists only to test or explore locally.** The test is role, not form: a cron-driven batch script or an ETL job is production and worth wrapping; a dev CLI or notebook that exists only to poke at the workflow is not. Instrument the real path even when you'll run it in dev to generate traces.
-
-**Hard constraint: every wrapped function's inputs and outputs must be serializable by the SDK's tracing layer so traces can be replayed.** Every span input and output gets serialized into the trace using the SDK's language-native serialization (TypeScript/JSON, Python/JSON via Pydantic, Ruby/\`to_json\`, Go/\`json.Marshal\`). If a wrapped function takes live runtime objects that don't round-trip through that serialization, the trace can't be replayed, and badly-failing inputs can drop the entire span on the floor (not just garble the input field). Examples of unserializable inputs:
-- browser objects (\`MediaStream\`, \`RTCPeerConnection\`, \`WebSocket\`, DOM refs)
-- HTTP \`Request\` / \`Response\`, stream writers, open sockets
-- framework request contexts whose content is genuinely opaque (not reconstructible from headers + user id)
-- **live SDK client instances passed as arguments** (LLM clients like \`OpenAI\` / \`Anthropic\` / Bedrock, configured agents, DB connection objects, HTTP agents): class instances whose internals carry circular references, function members, or platform handles all sink superjson and \`JSON.stringify\`. Watch especially for an options/config bag (e.g. \`options.llmProvider\`, \`ctx.db\`) that smuggles a live client into an otherwise-serializable signature.
-
-A function parameter (a progress callback, a hook, a handler) on an otherwise serializable signature is not a reason to move the boundary or refactor. Keep the root where it is and note the parameter in the workflow's entry: the replay registry sets it in the entry's input adapter.
-
-**Unserializable OUTPUTS (live streams) are a separate case from unserializable inputs, and in the TypeScript SDK they do NOT require a refactor.** A function whose inputs are serializable but which returns a live stream the caller consumes directly (a Vercel AI SDK \`streamText\` result, a \`ReadableStream\`, an SSE / streaming \`Response\`) is the common shape for chat and agent endpoints. Serializing that object as-is captures nothing replayable, and awaiting it to completion before returning would break streaming and first-byte latency. Record a drained, serializable view of the stream as the span output instead:
-- **TypeScript: treat this root as an explicit opt-in fallback and use the \`withSpan\` \`finalize\` option** (\`withSpan(key, { type, finalize }, fn)\`). Keep this call stack entirely opt-in; never put this span beneath \`withTrace\`. The wrapped function returns the live stream to the caller unchanged; the span records \`await finalize(result)\` (e.g. \`{ text, usage, toolCalls }\`). Pass the prebuilt \`finalizers.aiSdk\` for the Vercel AI SDK, or \`finalizers.readableStream\` for a raw \`ReadableStream\` (reading the AI SDK result's promises does not disturb the caller's stream, since it tees internally). This is **purely-additive instrumentation, NOT a refactor**: do it in the write-instrumentation step with no second confirmation. The trace stays replayable as long as the function's *inputs* are serializable. Never push the user into a structural rewrite of a streaming endpoint when \`finalize\` covers it.
-- **Python: also use the \`finalize\` option** (\`@client.span(key, type=..., finalize=...)\`). The idiomatic, non-destructive shape is an **async generator** that \`yield\`s its chunks (the caller still receives every chunk); \`finalize\` then receives the collected chunks and returns a serializable summary. Pass \`finalizers.openai_chunks\` for OpenAI streaming or \`finalizers.anthropic_events\` for Anthropic. Same rule: **purely-additive, NOT a refactor**, no second confirmation. (Python streams are single-consumer, so prefer the async-generator form over draining a returned stream object.)
-- **Ruby / Go (no \`finalize\` yet): introduce a serializable completion.** Trace a core that runs the turn to completion and returns \`{ text, usage, ... }\`, with the streaming wired around it (the structural refactor below).
-
-Module-level dependencies (DB clients, env vars, config loaders, LLM clients) do **not** count *when accessed via module scope or closure*: replay resolves them from the app's runtime wiring instead of serializing them as span inputs. The same client passed *as a function argument* IS captured as input and WILL fail. The fix when an SDK client is the only unserializable piece is usually trivial: hoist it to module scope (or capture via closure) and drop it from the argument list, leaving the wrapped function's serializable args (issue, request, options-without-the-client) intact. When the natural outer boundary still has unserializable inputs after that, do **one** of the following **before writing code**:
-- **Instrument via the framework handler or processor** (preferred whenever the workflow runs on a supported framework: {{handlerFrameworksWithMethods}}). These split into two replayability cases, do not conflate them:
-  - **Integrations that record a replayable root ({{replayableRootHandlerNames}}) are replayable as-is**, via one of two mechanisms. **Callback handlers** ({{callbackHandlerNames}}) record the framework invocation itself as the root span, with the framework's own serializable input (LangGraph initial state, agent prompt) as the recorded root input. **Trace processors** ({{traceProcessorNames}}) don't record the input themselves, so their run wrapper ({{traceProcessorRootWrappers}}) does it: a drop-in for the run call that records a keyed root carrying the run input, with the processor's auto-captured spans nesting underneath. Either way, the unserializable arguments above it (live dependency objects, billing callbacks, request contexts) never enter the trace, and no decorated root function needs to exist in the app code: the replay registry module passes the key to \`replay()\` with a plain callable that re-invokes the same framework entrypoint production calls with the recorded root input plus reconstructed runtime wiring (framework config and dependencies); the SDK wraps the callable internally. Unsafe calls made by that wiring still need replay-mockable marked spans; use no-op values only for replay-only callback slots with no recorded call to mock. On SDKs that predate explicit-key replay, wrap the callable under the same key yourself (Python \`@bitfab.span("<key>")\`, TS \`getFunction(key).withSpan(...)\`). The pattern is documented in the SDK docs' Replay section (handler subsection) and wired up in step {{step:instrument/write-instrumentation}} 11b. Never report one of these workflows as "not replayable" because no \`@span\`-decorated function exists in production code.
-  - **A bare trace processor ({{traceProcessorNames}}) with neither its run wrapper nor a manual root is NOT replayable.** The processor captures the run, but its root span records an empty input (verified against a live run: the OpenAI Agents agent span is the root and carries no recorded input). Pair it with the run wrapper ({{traceProcessorRootWrappers}}), the drop-in for the run call above, or, in a supported subtree runtime, a \`withTrace\`/\`trace\` root that takes the run input: the processor's auto-captured spans nest under that root, and replay runs against the root's serializable input. Use a hand-written span root only when opt-out is technically unavailable. Do not treat a bare processor-only trace as replayable.
-- **Move the trace boundary inward** to the first function whose inputs are serializable (e.g. trace \`processTurn(transcript, context)\` instead of \`handleSession(stream, peerConnection)\`). This is not a refactor.
-- **Refactor** so a function with serializable inputs exists. Two flavors, chosen per case in the refactor plan:
-  - **Visibility refactor (common)**: the logic that takes serializable inputs already exists inline but isn't importable (embedded in a route handler, not exported). Extract it into a named, exported function at module scope. No semantic change.
-  - **Structural refactor (rare overall, mostly realtime/browser apps)**: no function with serializable inputs exists yet. Introduce one: a pure core whose parameters are serializable, with callers constructing them. A real rewrite. (This flavor is for missing serializable-*input* cores. A streaming *output* in the TypeScript and Python SDKs is handled by the \`finalize\` option above, not a structural refactor; only fall back here for streaming on Ruby/Go.)
-
-Raise this with the user in step {{step:instrument/present-workflows}} (not later); never instrument a root with unserializable inputs and try to fix it in the Replay phase.`,
-          next: "instrument/choose-discovery"
-        },
-        {
-          id: "choose-discovery",
-          kind: "branch",
-          title: "Choose the workflow to instrument",
-          body: "Use the target or discovery choice already supplied in this conversation. If a target is known, read it directly; if the user already requested a scan, scan now. Ask only when the target is still unclear. {{whens}} {{branches}}",
-          toolCalls: ["ask"],
-          branches: [
-            {
-              when: "a target file, function, or directory is already known",
-              next: "instrument/read-target"
-            },
-            {
-              when: "the user already asked to discover workflows",
-              next: "instrument/identify-workflows"
-            },
-            {
-              option: {
-                letter: "A",
-                label: "Find workflows for me"
-              },
-              next: "instrument/identify-workflows",
-              recommended: true
-            },
-            {
-              option: {
-                letter: "B",
-                label: "I'll name the target"
-              },
-              next: "instrument/read-target"
-            }
-          ]
-        },
-        {
-          id: "identify-workflows",
-          kind: "action",
-          toolCalls: ["read", "grep"],
-          title: "Identify all AI workflows in the codebase",
-          body: "Read the codebase to identify ALL AI workflows, every place the app makes LLM calls, runs agents, or makes AI-driven decisions. For each, find the **outer workflow boundary** (per the rule in step {{step:instrument/explain-trace-boundary}}), and also note any meaningful work **above** the agent/LLM call (auth, validation, input prep, retry/orchestration loops, multi-agent coordination), **alongside** it (custom LLM calls outside the SDK, tools that aren't registered with the SDK, downstream services), and **below** it (post-processing, parsing, persistence). In supported TypeScript and Python workflows, this is the opt-out trace subtree; identify only the descendants that need explicit node policy. Only in fallback runtimes, identify the spans needed around auto-captured SDK content. Framework integrations in supported runtimes stay inside the opt-out trace subtree.",
-          next: "instrument/present-workflows"
-        },
-        {
-          id: "read-target",
-          kind: "action",
-          toolCalls: ["read", "grep"],
-          title: "Read the workflow the user pointed to",
-          body: "The user named a specific file, function, or directory to instrument. Read just that location and its immediate surroundings, do NOT scan the rest of the codebase. Find the **outer workflow boundary** there (per the rule in step {{step:instrument/explain-trace-boundary}}), and note the meaningful work **above** the agent/LLM call (auth, validation, input prep, retry/orchestration loops, multi-agent coordination), **alongside** it (custom LLM calls outside the SDK, tools that aren't registered with the SDK, downstream services), and **below** it (post-processing, parsing, persistence). In supported TypeScript and Python workflows, this is the opt-out trace subtree; identify only the descendants that need explicit node policy. Only in fallback runtimes, identify the spans needed around auto-captured SDK content. Framework integrations in supported runtimes stay inside the opt-out trace subtree. If the location holds more than one distinct AI workflow, note each.",
-          next: "instrument/present-workflows"
-        },
-        {
-          id: "present-workflows",
-          kind: "action",
-          toolCalls: ["ask"],
-          refs: ["refactor-confirmation"],
-          title: "Present workflows and pick one",
-          body: `Present a numbered list of workflows found, ordered by value (most complex or LLM-heavy first). For each, give:
-- **Trace boundary**: the outer workflow function that will be the trace function root (per step {{step:instrument/explain-trace-boundary}}, NOT the SDK/agent call itself)
-- **Inputs**: the shape of the function's inputs, and an explicit note that they're serializable by the SDK's tracing layer. If the natural outer boundary's inputs are unserializable (live browser/runtime objects, HTTP req/res, stream writers, sockets, opaque request contexts, live dependency/billing objects), state that here and present the three resolutions from step {{step:instrument/explain-trace-boundary}} as part of this workflow's entry: **(a) instrument via the framework handler/processor** (recommended when the workflow runs on {{handlerFrameworkNames}}; for callback handlers, the handler-recorded root stays replayable by passing the key to \`replay()\` with a callable that invokes the same production framework entrypoint, using a same-key wrapper only on SDKs that predate explicit-key replay; for trace processors, {{traceProcessorNames}}, use the run wrapper ({{traceProcessorRootWrappers}}) in place of the run call so it records a replayable keyed root that takes the run input; a bare processor over plain \`run()\` records an empty-input root and is not replayable on its own), **(b) move the boundary inward to \`<specific inner function with serializable inputs>\`** (recommended when no framework handler applies and an obvious candidate exists; not a refactor), or **(c) refactor**. Do not proceed to step {{step:instrument/read-signatures}} until the user picks one, never instrument an unserializable root. **If the user picks (c), present a refactor plan, labeled as *visibility* (extract + export, logic unchanged) or *structural* (new pure-core fn), and get an explicit second confirmation before modifying code. See the "Refactor confirmation" rule below.**
-- **Sensitive capture**: identify calls whose inputs or outputs can contain secrets, credentials, private file contents, or other values the application's display redaction does not protect at capture time. This is not a reason to switch the workflow to opt-in spans. Keep the opt-out root and apply \`withNode\`/\`node\` capture controls at the smallest sensitive first-party boundary so the call remains in the trace without recording its content. If the sensitive value is inline in the root input/output and cannot be isolated additively, state that concrete blocker before writing instrumentation.
-- **Output**: if the boundary returns a live stream (Vercel AI SDK \`streamText\` result, a \`ReadableStream\`, an SSE / streaming \`Response\`), note it here. In the **TypeScript and Python SDKs this is NOT a refactor**: treat the streaming root as the explicit opt-in fallback, keep its selected call stack entirely opt-in, and instrument with the \`finalize\` option (TS \`withSpan(key, { finalize }, fn)\` with \`finalizers.aiSdk\` / \`finalizers.readableStream\`; Python \`@client.span(key, finalize=...)\` over an async generator with \`finalizers.openai_chunks\` / \`finalizers.anthropic_events\`), which records a serializable view while the live stream still reaches the caller (per step {{step:instrument/explain-trace-boundary}}). Present it as the instrumentation approach, do not offer a structural rewrite for a streaming output when \`finalize\` covers it. On Ruby/Go, fall back to a serializable run-to-completion core.
-- **Replay dependencies**: the external state and side-effecting dependencies the function touches that replay will have to deal with, walk what the boundary and its captured children call into: database reads, third-party APIs, queues, blob/file storage, clocks/RNG, stream writers, request/session/billing objects. Two follow-ups come out of this list, both wired up in step {{step:instrument/write-instrumentation}}:
-  - **Replay safety**: every unsafe external action (database write, outbound mutation, queue publish, email, payment, or similar) must be a mockable descendant selected for recorded-output mocking, whether or not the dependency exists at replay time. Verify it executes in the replay root's context: Python worker-thread dispatch requires \`Bitfab(trace_across_threads=True)\`; Ruby child threads, pre-created consumers, and other processes do not inherit replay interception, so move the unsafe boundary into the replay context. For TypeScript, note any synchronous unsafe span because lazy \`mock: "marked"\` cannot substitute it; the replay registry module must use \`mock: "all"\` only when freezing every matched child is acceptable, otherwise the existing boundary must already return a Promise or the workflow is not safely replayable without a behavior-changing refactor. Separately, list runtime values the replay callable must synthesize because no value exists to pass (stream writers, request/session objects, sockets, or replay-only callback slots); these are wiring, not the replay safety boundary.
-  - **Database snapshotting**: if the function **reads stored state from the database** (anything where the answer depends on the rows as they were at trace time, a decision over an order/account/document, a retrieval step), plain replay runs against *today's* data and is misleading. Flag it here and recommend \`{{cmd}}setup db-snapshot\` (TypeScript, Python, Ruby) so replay runs against the per-trace DB branch instead. If the function only writes, or never touches the DB, say so and skip it.
-- **What's covered end-to-end**: the work above, alongside, and below any agent/LLM/SDK call that this trace will capture (be specific: list the orchestration, custom LLM calls, tools, downstream services that will become spans)
-- **Why tracing it is valuable**
-
-The description must commit to the actual scope. If the instrumentation will only auto-capture an SDK's internals, say so explicitly, do NOT use language like "complete tracing of X workflow" when the trace will only cover an SDK call's internals.
-
-Recommend one to start with. **Ask the user to pick exactly ONE workflow to instrument first.** Never accept "multiple" or "all", instrumenting one workflow produces exactly one trace function with one set of code changes. If the user wants to instrument several, they will be done sequentially via the loop in step {{step:instrument/next-workflow}}, one at a time.`,
-          next: "instrument/install-sdk"
-        },
-        {
-          id: "read-signatures",
-          kind: "action",
-          title: "Read the selected workflow and its dependencies",
-          body: "Read the selected root function, its exact signature, callers, stateful dependencies, and transitive calls that already use Bitfab instrumentation. Choose a stable trace function key from the existing conventions. Preserve the real production entrypoint and caller behavior. Verify that recorded inputs can reconstruct the same root during replay; rebuild clients and framework objects inside the replay callable. For live stream outputs, use the documented finalize support and preserve streaming behavior. Read the SDK reference and use its native integration for the detected framework. If any manual span can execute beneath the selected opt-out root, plan its conversion before writing. Inspect every production caller of each span-bearing helper, not only calls reachable from the selected root. Convert a helper in place only when every caller belongs to the same opt-out surface; otherwise choose a disjoint trace boundary or stop for refactor confirmation so existing opt-in callers cannot encounter `withNode`. Remove a redundant span wrapper or replace it with a node while preserving its name, type, capture controls, finalizer, and replay-mocking behavior. For TypeScript, confirm every `withNode` target is a named function; preserve its existing name or use an additive named function form, and stop if that requires a non-additive rewrite. An existing span in this call stack does not make opt-out technically impossible. Once this is established, proceed directly to instrumentation and replay setup. Ask only if the workflow itself remains ambiguous or a non-additive application refactor is required; follow the refactor-confirmation appendix for that case.",
-          toolCalls: ["read", "grep"],
-          next: "instrument/write-instrumentation"
-        },
-        {
-          id: "write-instrumentation",
-          kind: "action",
-          toolCalls: ["edit", "webFetch"],
-          title: "Write instrumentation and replay registry together",
-          body: `{{^codex}}**Write the instrumentation edits (11a) and the replay registry module (11b) for this trace function in the same cycle.** Reuse the Replay section already in context. The project owns the registry module only; the installed SDK owns the executable. For Go, 11b is the compiled registry command \`cmd/registry/main.go\`.
-
-**Delegate 11b to a subagent only when 11a is itself a large mechanical fan-out** (>10 files) whose generation genuinely overlaps the registry work. The subagent must follow the same registry-only contract.
-
-**Default instrumentation policy:** use opt-out tracing whenever the selected TypeScript or Python workflow supports it. TypeScript setup must configure the bundled \`@bitfab/sdk/transform\` adapter in the application build first, whether or not the user asked for it, and must find that adapter in the build config or start command before writing the root. If it is not there, go back to step {{step:instrument/install-sdk}} and wire it. Then put \`withTrace\`/\`trace\` on the existing workflow root. Python 3.12+ uses \`trace\` on the root. Let first-party descendants be discovered automatically and use \`withNode\`/\`node\` for external reads, unsafe side effects, model calls, naming, typing, capture overrides, finalization, and replay mocking. Do not add \`withSpan\` inside an opt-out trace. Existing \`withSpan\` usage is not a reason to extend the opt-in pattern. When a manual span already runs inside the selected call stack, migrate the call stack instead of abandoning opt-out. Before converting a span-bearing helper in place, inspect every production caller and confirm each caller belongs to the same opt-out surface; if an opt-in caller remains, use a disjoint trace boundary or stop for refactor confirmation. Remove redundant span wrappers. Replace spans that carry policy with nodes and preserve that policy. TypeScript \`withNode\` requires a named function, so preserve an existing name or use an additive named function form; stop for refactor confirmation if naming it requires a non-additive rewrite. This tracing-surface migration is instrumentation work, not an application refactor. Stop for refactor confirmation only if preserving application behavior requires changing the underlying function or its callers. Spans remain supported, but during setup choose them only when opt-out is technically impossible: Ruby, Go, unsupported Python runtimes, a TypeScript build path unsupported by every documented transform adapter, or a live streaming root whose output opt-out tracing cannot finalize without changing behavior. Framework integrations and their generated spans remain nested beneath the opt-out root; they do not justify a span root. Adding a supported transform adapter, including the esbuild adapter used by tsup, is required setup work rather than a fallback reason. Report the concrete technical blocker and keep the selected call stack on one tracing surface.
-
-- **11a. Instrumentation edits**: follow the SDK reference exactly, purely additive. Never change behavior, arguments, return values, error handling, variable names, types, control flow, or code structure. **Wrapping means wrapping, not silently rewriting.** Attach the opt-out trace to the existing root and configure only the discovered nodes that need policy. Rewriting, re-implementing, inlining, or hand-reconstructing a framework/SDK call to seat a root is sometimes genuinely necessary, but it is a refactor, not additive instrumentation: never do it silently as part of the write step. Any such rewrite must preserve behavior exactly (labeled *visibility* or *structural* in the refactor plan); a rewrite that would change behavior is never allowed, fall back to an additive root or move the boundary inward instead. Try the additive root first, when the natural root is opaque or stream-returning, reach for the framework handler/middleware or the \`finalize\` option wrapped around the *unchanged* call. If none of those fit and a rewrite really is required, STOP, present the refactor plan to the user in plain terms and get an explicit yes before touching the code (the "Refactor confirmation" rules below say what the plan must contain), then proceed once they approve. **Likewise, if the additive wrap doesn't typecheck, STOP and surface it rather than dropping or loosening an argument, weakening validation, or otherwise quietly changing runtime behavior to make it compile** (the same "no type-checker escape hatches, don't paper over it" rule the replay step enforces): a compile error on a purely-additive wrap means the wrap isn't additive, so either find the additive form or present it to the user as a refactor and get approval first. Batch repetitive edits into one message (many Edit calls); for large mechanical fan-outs (>10 files of the same wrapper pattern), validate the pattern on one file, then delegate the rest to a subagent. **For each external read or unsafe side effect that replay must mock, configure the discovered node with replay mocking** (TypeScript \`withNode({ type, mockOnReplay: true }, fn)\` / \`@client.node(...)\`; Python \`@client.node(type=..., mock_on_replay=True)\`). Under opt-in fallback, put the equivalent option on the span. This lets replay's \`mock: "marked"\` strategy serve its recorded output without mixing tracing surfaces.
-
-- **11b. Replay registry module**: write or update the project registry (\`scripts/replayRegistry.ts\`, \`scripts/replay_registry.py\`, \`scripts/replay_registry.rb\`, or the project equivalent), grounded in the Replay section already fetched.
-  - **Trace function key**: chosen for this workflow.
-  - **Trace function root**: record the exact production symbol, signature, file, and import the registry entry will reference. List every parameter in that signature, and every field of an options object it takes, that holds a function (a callback, hook, handler, or block). Each one gets an input adapter on the entry, as the function parameter rule below says.
-  - **Replay root parity (hard rule)**: register the exact same exported top-level traced wrapper that production/runtime calls to create the root span. You must do this unless it is genuinely impossible in the host app; inconvenience, extra refactoring, an inline wrapper, or needing to move code is not impossible. If production creates it inline, extract it into the nearest appropriate service/module, export it, and update both production and replay to import and call that same symbol. Do not replay a convenient inner helper unless that exact helper is also the production root traced wrapper. Avoid duplicate semantic wrappers split across production and replay with names like \`runX\`, \`processX\`, or \`generateX\`. Handler roots register a plain callable that re-invokes the same framework entrypoint production calls with an explicit trace function key.
-  {{handlerReplayBlock}}
-  - **Registry target**: add the entry to the existing registry module or create one using the language convention: TypeScript default export from \`defineReplayRegistry\`, Python variable \`registry\`, Ruby constant \`REGISTRY\`.
-{{registryPlacementRulesNested}}
-  - **Non-negotiables**: the module contains app bootstrap/imports, exact production roots, and per-function defaults only. It never parses CLI arguments, calls \`replay()\`, invokes a runner, installs lifecycle callbacks, prints output, or handles \`BITFAB_REPLAY_RESULT_PATH\`. Put the safety-audited mock strategy and input adapter on the registry entry. The SDK-installed \`bitfab-run-scenarios --registry <path> <pipeline> [options]\` command owns all common behavior.
-  - **Replay-safety validation**: re-check every unsafe action against the safety-audited mock strategy before running the command. A synchronous TypeScript unsafe span cannot consume lazy \`mock: "marked"\` output; use \`all\` only when freezing every matched child is acceptable. Python worker-thread dispatch requires \`trace_across_threads=True\`. A Ruby child-thread, pre-created consumer, or process does not inherit replay interception. Do not hand-mock DB clients or other unsafe dependencies; keep the real call behind a selected replay-mockable marked span so its recorded output is served.
-  - **Lifecycle and output contract**: do not implement either in project code; the installed executable owns progress callbacks, stderr summaries, stdout JSON, and result-file transport.
-  - **Match the registry template exactly**: do not add speculative wrappers, arity branches, type-checker escape hatches, or untyped passthroughs. Use the per-entry input adapter for genuine historical signature drift.
-  - **Per-item error tolerance**: do not catch errors inside the registered function or replace them with placeholders; the SDK executable preserves replay and trace errors while continuing the batch.
-  - **Side-effect check**: if importing the instrumented function triggers module-level side effects (booting listeners/ports/prod connections), do not work around it silently; flag it to the user (a subagent returns that fact in its report so the main agent can flag it).
-  - **Result**: confirm the registry module path and the exact \`bitfab-run-scenarios --registry ...\` command. Surface signature mismatches or import side effects.{{/codex}}{{#codex}}**Write instrumentation AND the replay registry module for this trace function in the same cycle.** For Go, the registry is the compiled command \`cmd/registry/main.go\`.
-
-**Default instrumentation policy:** use opt-out tracing whenever the selected TypeScript or Python workflow supports it. TypeScript setup must configure the bundled \`@bitfab/sdk/transform\` adapter in the application build first, whether or not the user asked for it, and must find that adapter in the build config or start command before writing the root. If it is not there, go back to step {{step:instrument/install-sdk}} and wire it. Then put \`withTrace\`/\`trace\` on the existing workflow root. Python 3.12+ uses \`trace\` on the root. Let first-party descendants be discovered automatically and use \`withNode\`/\`node\` for external reads, unsafe side effects, model calls, naming, typing, capture overrides, finalization, and replay mocking. Do not add \`withSpan\` inside an opt-out trace. Existing \`withSpan\` usage is not a reason to extend the opt-in pattern. When a manual span already runs inside the selected call stack, migrate the call stack instead of abandoning opt-out. Before converting a span-bearing helper in place, inspect every production caller and confirm each caller belongs to the same opt-out surface; if an opt-in caller remains, use a disjoint trace boundary or stop for refactor confirmation. Remove redundant span wrappers. Replace spans that carry policy with nodes and preserve that policy. TypeScript \`withNode\` requires a named function, so preserve an existing name or use an additive named function form; stop for refactor confirmation if naming it requires a non-additive rewrite. This tracing-surface migration is instrumentation work, not an application refactor. Stop for refactor confirmation only if preserving application behavior requires changing the underlying function or its callers. Spans remain supported, but during setup choose them only when opt-out is technically impossible: Ruby, Go, unsupported Python runtimes, a TypeScript build path unsupported by every documented transform adapter, or a live streaming root whose output opt-out tracing cannot finalize without changing behavior. Framework integrations and their generated spans remain nested beneath the opt-out root; they do not justify a span root. Adding a supported transform adapter, including the esbuild adapter used by tsup, is required setup work rather than a fallback reason. Report the concrete technical blocker and keep the selected call stack on one tracing surface.
-
-- **11a. Instrumentation edits**: follow the SDK reference exactly, purely additive. Never change behavior, arguments, return values, error handling, variable names, types, control flow, or code structure. **Wrapping means wrapping, not silently rewriting.** Attach the opt-out trace to the existing root and configure only the discovered nodes that need policy. Rewriting, re-implementing, inlining, or hand-reconstructing a framework/SDK call to seat a root is sometimes genuinely necessary, but it is a refactor, not additive instrumentation: never do it silently as part of the write step. Any such rewrite must preserve behavior exactly (labeled *visibility* or *structural* in the refactor plan); a rewrite that would change behavior is never allowed, fall back to an additive root or move the boundary inward instead. Try the additive root first, when the natural root is opaque or stream-returning, reach for the framework handler/middleware or the \`finalize\` option wrapped around the *unchanged* call. If none of those fit and a rewrite really is required, STOP, present the refactor plan to the user in plain terms and get an explicit yes before touching the code (the "Refactor confirmation" rules below say what the plan must contain), then proceed once they approve. **Likewise, if the additive wrap doesn't typecheck, STOP and surface it rather than dropping or loosening an argument, weakening validation, or otherwise quietly changing runtime behavior to make it compile** (the same "no type-checker escape hatches, don't paper over it" rule the replay step enforces): a compile error on a purely-additive wrap means the wrap isn't additive, so either find the additive form or present it to the user as a refactor and get approval first. Batch repetitive edits in parallel (one message, many Edit calls); for large mechanical fan-outs (>10 files of the same wrapper pattern), validate the pattern on one file, then do the remaining files. **For each external read or unsafe side effect that replay must mock, configure the discovered node with replay mocking** (TypeScript \`withNode({ type, mockOnReplay: true }, fn)\` / \`@client.node(...)\`; Python \`@client.node(type=..., mock_on_replay=True)\`). Under opt-in fallback, put the equivalent option on the span. This lets replay's \`mock: "marked"\` strategy serve its recorded output without mixing tracing surfaces.
-
-- **11b. Replay registry edits**: write or update the registry module alongside instrumentation, using the registry-only contract above:
-  - **Language + SDK replay reference URL**: use \`https://docs.bitfab.ai/<language>-sdk.md\` and re-check the Replay Registry section.
-  - **Trace function key**: as chosen for this workflow.
-  - **Trace function root**: record the exact production symbol, signature, file, and import the registry entry will reference. List every parameter in that signature, and every field of an options object it takes, that holds a function (a callback, hook, handler, or block). Each one gets an input adapter on the entry, as the function parameter rule below says.
-  - **Replay root parity (hard rule)**: register the exact same exported top-level traced wrapper that production/runtime calls to create the root span. You must do this unless it is genuinely impossible in the host app; inconvenience, extra refactoring, an inline wrapper, or needing to move code is not impossible. If production creates it inline, extract it into the nearest appropriate service/module, export it, and update both production and replay to import and call that same symbol. Do not replay a convenient inner helper unless that exact helper is also the production root traced wrapper. Avoid duplicate semantic wrappers split across production and replay with names like \`runX\`, \`processX\`, or \`generateX\`. Handler roots register a plain callable that re-invokes the same framework entrypoint production calls with an explicit trace function key.
-  {{handlerReplayBlock}}
-  - **Registry target**: add the entry to the existing registry module or create one using the language convention: TypeScript default export from \`defineReplayRegistry\`, Python variable \`registry\`, Ruby constant \`REGISTRY\`.
-{{registryPlacementRulesNested}}
-  - **Non-negotiables**: the module contains app bootstrap/imports, exact production roots, and per-function defaults only. It never parses CLI arguments, calls \`replay()\`, invokes a runner, installs lifecycle callbacks, prints output, or handles \`BITFAB_REPLAY_RESULT_PATH\`. Put the safety-audited mock strategy and input adapter on the registry entry. The SDK-installed \`bitfab-run-scenarios --registry <path> <pipeline> [options]\` command owns all common behavior.
-  - **Replay-safety validation**: re-check every unsafe action against the safety-audited mock strategy before running the command. A synchronous TypeScript unsafe span cannot consume lazy \`mock: "marked"\` output; use \`all\` only when freezing every matched child is acceptable. Python worker-thread dispatch requires \`trace_across_threads=True\`. A Ruby child-thread, pre-created consumer, or process does not inherit replay interception. Do not hand-mock DB clients or other unsafe dependencies; keep the real call behind a selected replay-mockable marked span so its recorded output is served.
-  - **Lifecycle and output contract**: do not implement either in project code; the installed executable owns progress callbacks, stderr summaries, stdout JSON, and result-file transport.
-  - **Match the registry template exactly**: do not add speculative wrappers, arity branches, type-checker escape hatches, or untyped passthroughs. Use the per-entry input adapter for genuine historical signature drift.
-  - **Per-item error tolerance**: do not catch errors inside the registered function or replace them with placeholders; the SDK executable preserves replay and trace errors while continuing the batch.
-  - **Side-effect check**: if importing the instrumented function triggers module-level side effects (booting listeners/ports or making external calls), stop and surface the blocker. Import-time work runs before replay interception exists; defer every unsafe action behind a replay-mockable marked span instead of choosing a different deployment environment.{{/codex}}
-
-Include the replay registry module in the change summary alongside the instrumented files. For a TypeScript opt-out root, also include the build config or start command that now carries the transform adapter.`,
-          next: "instrument/name-function"
-        },
-        {
-          id: "name-function",
-          kind: "action",
-          toolCalls: ["listFunctions", "saveTraceFunction"],
-          title: "Give the trace function a readable name",
-          body: `Call {{tool:saveTraceFunction}} with \`traceFunctionKey\` set to the key exactly as it is written in the code, and \`displayName\` set to what the workflow does in two to five plain words, in sentence case (\`handleSupportTicket\` becomes "Support ticket triage"). The dashboard shows this name in place of the key; the key in the code stays as it is. It works before the first trace arrives.
-
-Choose the name yourself from what the code does, without asking, and mention it in one line so the user can change it. When this function was already instrumented, look it up with {{tool:listFunctions}} first and keep a display name it already has. If the call fails or the tool is missing, say so in one line and go on: the dashboard shows the key until a name is set.`,
-          next: "instrument/tell-user-how-to-run"
-        },
-        {
-          id: "tell-user-how-to-run",
-          kind: "action",
-          title: "Tell the user how to generate traces and run replay",
-          body: `Give the user a clear completion message that explains how to run the instrumented workflow and, once traces exist, the SDK-installed replay command with this registry. If the repository reveals an exact command or user action that drives the real instrumented path, provide it. If it does not, name the application path or workflow that must be exercised without inventing a command. Always give the exact \`bitfab-run-scenarios --registry ...\` command when a registry was created, with \`--experiment-group-id <new UUID> --experiment-group-name "<what the run tests>"\`: every replay outside a dry run needs an experiment group, one series of experiments testing one thing, and a later run testing the same thing passes that group's id again. Do NOT run either command yourself. (Omit the replay command for Go-only projects.) **If step {{step:instrument/present-workflows}} flagged this function as reading stored DB state (or reading the workflow at step {{step:instrument/read-signatures}} noted a captured node that reads stored database state, an \`external_read\` with \`readKind: db_read\` specifically, not an \`http_read\` / \`vector_search\` / \`cache_read\` / \`filesystem_read\`)** (TypeScript, Python, Ruby), add one line: replay currently reads today's data, run \`{{cmd}}setup db-snapshot\` to make it replay against the database state at trace time.
-
-**Generate the trace by driving the instrumented path, not by instrumenting a new one.** If the convenient local entrypoint (a dev CLI, script, or REPL) bypasses the wrapped root and calls the inner function directly, common when prod runs behind an orchestrator (Temporal, a job/queue worker), its trace won't match production. Say so, then steer to driving the real path or rerouting the harness through the wrapped entrypoint, never add a span to a dev/test-only entrypoint just to make its trace look right.
-
-**For a TypeScript opt-out root, say where the transform adapter is wired and how to tell it ran.** Name the adapter and the build config or start command that carries it. Tell the user the app must run through that build path, because a run that skips it (for example a script started without \`--import @bitfab/sdk/transform/register\`) records only the root. Tell them what to look for in the first trace: calls beneath the root. A trace that is the root alone, or a \`[bitfab]\` warning in the app log naming the root, means the transform did not run, and replays of that trace will mock nothing.
-
-End with this required verification section. Include the transform lines only for a TypeScript opt-out root:
-
-\`\`\`md
-Replay root parity:
-- Production root symbol:
-- Production import/path:
-- Replay symbol:
-- Replay import/path:
-- Same symbol? yes/no
-- If no, why is this impossible?
-
-Tracing transform (TypeScript opt-out root):
-- Adapter:
-- Wired in (build config or start command):
-\`\`\``,
-          next: "instrument/next-workflow"
-        },
-        {
-          id: "next-workflow",
-          kind: "branch",
-          title: "Pick the next workflow or finish",
-          body: "After reporting the completed instrumentation and how to run it, continue with another workflow if the user already requested one. Otherwise ask what to do next. {{branches}}",
-          toolCalls: ["ask"],
-          branches: [
-            {
-              option: {
-                letter: "A",
-                label: "Find another workflow"
-              },
-              next: "instrument/identify-workflows"
-            },
-            {
-              option: {
-                letter: "B",
-                label: "I'll name another target"
-              },
-              next: "instrument/read-target"
-            },
-            {
-              option: {
-                letter: "C",
-                label: "Done"
-              },
-              next: "scenarios/register-functions",
-              recommended: true
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: "modify",
-      title: "Modify",
-      stepStyle: "list",
-      intro: `Adjust an **existing** trace setup. Requires existing SDK usage in the codebase, if none exists, run Instrument first. Triggered explicitly by \`{{cmd}}setup modify\`, or selected from the {{askNoun}} at Instrument's existing-SDK-usage menu when existing SDK usage is found.
-
-Every Modify cycle targets **exactly one** trace function. Never batch multiple trace functions in one cycle, if the user wants more, loop via the step {{step:modify/mandatory-stop}} menu.`,
-      steps: [
-        {
-          id: "gather-existing",
-          kind: "branch",
-          toolCalls: ["grep", "glob"],
-          title: "Gather existing trace functions",
-          body: `**Skip the search when you already hold the keys**: arriving from Instrument's existing-SDK-usage menu means you ran exactly this search one step ago, and re-running it makes the user watch the same greps twice for the same answer. Otherwise **gather existing trace functions** by searching for SDK patterns ({{sdkPatterns}}). List each key alongside its root function (or, for keys registered only via a framework handler, the handler registration site, handler keys have no decorated root and that is expected). If none are found, tell the user Modify needs existing instrumentation and suggest \`{{cmd}}setup instrument\`.
-
-{{whens}}`,
-          branches: [
-            {
-              when: "the key is already settled (passed as `{{cmd}}setup modify <key>`, or named at Instrument's existing-SDK-usage menu)",
-              description: "skip the which-function question, the user already answered it",
-              next: "modify/read-current-instrumentation"
-            },
-            {
-              when: "no instrumented trace functions exist (nothing to modify)",
-              next: "cleanup/finish"
-            },
-            {
-              when: "one or more trace functions exist",
-              next: "modify/pick-function"
-            }
-          ]
-        },
-        {
-          id: "pick-function",
-          kind: "action",
-          toolCalls: ["ask"],
-          title: "Pick exactly ONE trace function",
-          body: "**Pick exactly ONE trace function to modify.** (You only reach this step when the key is not already settled; a key named at Instrument's existing-SDK-usage menu or passed as `{{cmd}}setup modify <key>` routes past it.) {{askVerbCap}} with the list of existing keys. Recommend the one the user most recently instrumented (or the one most recently referenced in the current session) and explain why in one line.",
-          next: "modify/read-current-instrumentation"
-        },
-        {
-          id: "read-current-instrumentation",
-          kind: "action",
-          title: "Read the current instrumentation",
-          body: "Read the chosen function, its root registration, wrappers, framework handler or processor, keyed client, and replay registry module directly from the current source. Inventory the captured calls and replay mocks that actually exist. The code is the source of truth. Reuse the existing function key and preserve unrelated user edits. Apply the requested change after checking the affected call signatures and replay dependencies.",
-          toolCalls: ["read", "grep"],
-          next: "modify/apply-changes"
-        },
-        {
-          id: "apply-changes",
-          kind: "action",
-          toolCalls: ["edit"],
-          title: "Apply the changes (purely additive)",
-          body: "Apply the user-requested instrumentation changes to the current source. Follow the SDK reference and the existing framework integration. Preserve behavior, arguments, return values, error handling, and streaming semantics. Keep the same trace function key unless the user requested a rename, and update the replay registry module in the same change so it calls the production traced root with reconstructed dependencies. If the change adds a TypeScript `withTrace`/`trace` root, or the function already has one, check that a `@bitfab/sdk/transform` adapter is wired into the build or start command, and wire the matching one when it is missing (`@bitfab/sdk/transform/next` around the existing `next.config`, the plugin for the project's bundler, or `--import @bitfab/sdk/transform/register` on the real start command), preserving existing config wrappers; without it nothing beneath the root is recorded or mocked on replay. If the request requires a behavior-changing refactor, follow the refactor-confirmation appendix before making that refactor. Validate the affected code and report exactly what changed.",
-          next: "modify/mandatory-stop"
-        },
-        {
-          id: "mandatory-stop",
-          kind: "branch",
-          toolCalls: ["bash", "ask"],
-          title: "Mandatory stop, pick the next move",
-          body: `Tell the user how to run the app to generate a trace with the modified setup, exact command(s). Do NOT run it yourself. Then **MANDATORY STOP**: {{askVerb}}:
-> We recommend **A**: generate a trace with the modified setup so the diff is observable end-to-end.
-
-{{branches}}
-
-B returns to step {{step:modify/pick-function}}. A and C exit the Modify loop to cleanup (Modify does not auto-continue to Replay, the user can invoke \`{{cmd}}setup replay\` separately).
-
-**Re-entry rule:** If the user requests another instrumentation change, read that workflow from current source and apply the requested change through this skill.`,
-          branches: [
-            {
-              option: {
-                letter: "A",
-                label: "Generate a trace for the modified setup",
-                description: "present the script to run; allow the user to let you run it"
-              },
-              recommended: true,
-              next: "cleanup/finish"
-            },
-            {
-              option: {
-                letter: "B",
-                label: "Modify another trace function",
-                description: "pick another traced function to adjust"
-              },
-              next: "modify/pick-function"
-            },
-            {
-              option: {
-                letter: "C",
-                label: "Done",
-                description: "stop here"
-              },
-              next: "cleanup/finish"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: "inspect",
-      title: "Inspect",
-      stepStyle: "list",
-      intro: `Diagnose, and optionally fix, an existing Bitfab tracing setup. Triggered explicitly by \`{{cmd}}setup inspect\` (or natural-language asks like "why aren't my traces showing up" / "what's instrumented" / "debug my tracing setup" / "inspect my tracing"). Reports auth/connection status, what's instrumented in this repo, whether the plugin and SDK are up to date, whether replay registry modules cover every trace function key, and whether traces are actually arriving, then offers to apply the fixes, each confirmed individually before any change. Does **not** open Bitfab.
-
-This is about trace *delivery and setup health* (is the SDK wired up and current, is the key set, are traces landing, are replay registry modules in place). For improving the *quality* of a traced function's outputs (pass rates, failing cases), work on it directly with the Bitfab MCP tools instead.`,
-      steps: [
-        {
-          id: "status-check",
-          kind: "action",
-          toolCalls: ["bash"],
-          commandCalls: ["status"],
-          title: "Check authentication and connection",
-          body: `Run the status check and report the result to the user:
-
-\`\`\`bash
-{{command:status}}
-\`\`\`
-
-Report whether they're authenticated and which org/account the plugin is connected to. If **not authenticated**, note that trace arrival can't be confirmed without login and suggest \`{{cmd}}setup login\`, but continue with the read-only code inspection below regardless (it does not require auth).`,
-          next: "inspect/gather-functions"
-        },
-        {
-          id: "gather-functions",
-          kind: "action",
-          toolCalls: ["grep", "glob", "read"],
-          title: "Find what's instrumented in this repo",
-          body: `Search the codebase for SDK usage and trace function keys ({{sdkPatterns}}). In a monorepo, search **each application directory separately**: a root-level search can miss subdirectories. Report:
-- Whether the SDK is installed (check the package manifest) and whether \`BITFAB_API_KEY\` is set (in \`.env\`-style files or the environment), do **not** print the key value.
-- Each trace function key found, alongside its root function and file path.
-- **Trace-processor registrations ({{traceProcessorNames}}) too**, even though they are unkeyed in code: the registration site (\`setTraceProcessors\` / \`set_trace_processors\` with the Bitfab processor) is itself an instrumented workflow whose key is derived server-side from the workflow name. Note whether each run is routed through the run wrapper ({{traceProcessorRootWrappers}}), enclosed by an opt-out \`withTrace\`/\`trace\` root, or, only in a fallback runtime, wrapped in a manual \`withSpan\`/\`@span\` root. The replayability check in step {{step:inspect/check-freshness}} needs this; a bare processor over plain \`run()\` with none of these is not replayable.
-- Whether instrumentation routes through a project-local shim (e.g. \`lib/bitfab.*\`).
-
-If no SDK usage is found, say so and suggest \`{{cmd}}setup instrument\` to wire up the first workflow. Continue through the remaining steps anyway, with no trace function keys, the trace-arrival check (step {{step:inspect/check-traces}}) has nothing to look up and is a no-op, but the freshness check (step {{step:inspect/check-freshness}}) still matters: plugin and SDK staleness, including the legacy \`bitfab\` \u2192 \`@bitfab/sdk\` migration, apply regardless of whether this repo has any trace functions yet.`,
-          next: "inspect/check-traces"
-        },
-        {
-          id: "check-traces",
-          kind: "action",
-          toolCalls: ["searchTraces", "listFunctions"],
-          title: "Check whether traces are arriving",
-          body: `For each trace function key found in step {{step:inspect/gather-functions}}, check whether traces are actually landing in Bitfab:
-- Call {{tool:listFunctions}} to see which keys the org has received traces for. Cross-reference against the keys instrumented in this repo: a key present in code but absent here usually means traces have never reached Bitfab (app not run with the key set, or the key is bound to a different org).
-- For keys that do exist, call {{tool:searchTraces}} with \`{ traceFunctionKey: "<key>", limit: 1 }\` to confirm a recent trace and capture its timestamp.
-
-Mark each key as \u2705 traces arriving (with most recent timestamp), \u26A0\uFE0F instrumented here but no traces yet, or \u2753 traces exist in the org but the key isn't found in this repo. If not authenticated (from step {{step:inspect/status-check}}), skip the tool calls and note that arrival can't be checked until login.`,
-          next: "inspect/check-freshness"
-        },
-        {
-          id: "check-freshness",
-          kind: "action",
-          toolCalls: ["bash", "glob", "grep", "read"],
-          commandCalls: ["update"],
-          title: "Check plugin, SDK, and replay freshness",
-          body: `Check whether the plugin, SDK, and replay registry modules are current, so the report can offer to fix what's stale:
-
-1. **Plugin**: reuse the \`status\` output already captured in the status-check step (step {{step:inspect/status-check}}). If that status line included \`v<X> available, run ... to update\`, the plugin is behind.
-2. **SDK**: run the version check (the same mechanism \`{{cmd}}update\` uses):
-
-\`\`\`bash
-{{command:update}} sdk
-\`\`\`
-
-   Parse the \`<bitfab-sdk-status>\` block it prints, one JSON object per (workspace, language) with \`packageName\`, \`current\`, \`latest\`, \`latestSource\` ("remote" | "baked"), \`updateAvailable\`, and \`renameFrom\`. Treat \`updateAvailable: true\` as needing a fix, that flag is set both when \`latest > current\` **and** when \`renameFrom\` is non-null. A non-null \`renameFrom\` (e.g. \`"bitfab"\`) means the TypeScript workspace is on the **legacy \`bitfab\` npm package and must switch to \`@bitfab/sdk\`**; this counts as needing a fix even when the installed version already equals \`latest\` (the rename itself is the fix). If \`remoteCheckFailed\` is true for an entry, note the latest version couldn't be confirmed (offline / sandbox) rather than asserting it's current.
-3. **Replay registries**: Glob for \`scripts/replayRegistry.*\`, \`scripts/replay_registry.*\`, or another module defining \`ReplayRegistry\` / \`defineReplayRegistry\`, then grep it for each trace function key found in step {{step:inspect/gather-functions}}. In TypeScript, \`getRetellIntegration(key).replays()\` covers \`<key>\` and \`<key>.call\`, and \`getLiveKitIntegration(key, { callTraceFunctionKey }).replays({ turn, call })\` covers \`<key>\` for \`turn\` and the call key for \`call\`, without those keys written in the registry. Mark replay as \u2705 covers all keys, \u26A0\uFE0F exists but missing keys, or \u274C no replay registry module.
-4. **Replayability of each root**: registry coverage is only half of replay, an entry that points at a non-replayable root still won't run. Determine each key's replayability statically from source (this step does not fetch recorded trace inputs, so reason from signatures, not trace data):
-   - **Keyed root-handler keys** (registered through a callback handler or a trace-processor run wrapper, {{replayableRootHandlerNames}}, with no \`@span\`/\`withSpan\`-decorated root in the app) are replayable by design: the handler (or run wrapper, {{traceProcessorRootWrappers}}) records the framework's own serializable input as the root. Never flag these \u26A0\uFE0F, and never treat the absence of a decorated root function as non-replayable (this mirrors Instrument's rule).
-   - **Bare trace-processor keys** ({{traceProcessorNames}} over plain \`run()\`): the processor captures the run but its root span records an empty input, so a processor-only key without the run wrapper {{traceProcessorRootWrappers}} or an application root is NOT replayable. Flag it \u26A0\uFE0F root not replayable and recommend adding a \`withTrace\`/\`trace\` root that takes the run input in supported subtree runtimes, or routing through the run wrapper. Recommend a manual \`withSpan\`/\`@span\` root only when opt-out is technically unavailable. When an application root exists, check its signature like any decorated key (next bullet).
-   - **Decorated/wrapped keys**: read the root function signature and confirm it's replayable per Instrument's trace-boundary serializability requirement (serializable inputs). Flag any key whose root takes unserializable inputs (live SDK/DB clients, HTTP \`Request\`/\`Response\`, stream writers, sockets, opaque request contexts) as \u26A0\uFE0F root not replayable, reasoning from the signature, not the function name. This is independent of the replay-registry coverage in sub-step 3 above: a non-replayable root is \u26A0\uFE0F whether or not a registry exists for it (a key can be \u274C no replay registry module AND \u26A0\uFE0F root not replayable at once), so never roll a non-replayable root up into \u2705 just because it has no registry entry.
-
-5. **Subtree capture wiring**: an opt-out \`trace\`/\`withTrace\` root records the root and nothing beneath it unless the runtime support is actually there, which looks like healthy tracing until someone opens a trace and finds one node. Only check this when step {{step:inspect/gather-functions}} found an opt-out root; a repo whose roots are all \`withSpan\`/\`span\` needs none of it. **TypeScript** needs two things, both required: (a) \`@bitfab/sdk\` in that workspace's manifest, and (b) an adapter wired into the build that produces the server entrypoint. Grep the build configuration and start scripts for either the current \`@bitfab/sdk/transform/\` prefix or the still-supported \`@bitfab/transform/\` compatibility prefix: \`next.config.*\`, \`vite.config.*\`, \`webpack.config.*\`, \`rspack.config.*\`, \`rsbuild.config.*\`, \`rollup.config.*\`, \`tsup.config.*\`, \`babel.config.*\`, Nest's \`webpackConfigPath\` target, or the corresponding \`--import .../register\` on the real start command. Treat either adapter prefix as wired; do not add an SDK adapter alongside an existing compatibility adapter. Mark \u2705 package present and adapter wired, \u26A0\uFE0F package installed but no adapter in the real build path, or \u274C package missing. **Python** needs 3.12+ instead; read the project's declared version and flag anything below it. The application's own log corroborates a \u274C or \u26A0\uFE0F finding: both SDKs log one \`[bitfab]\` warning when an opt-out root runs without its runtime support.
-
-Hold these results for the report. (If nothing is instrumented, no trace function keys AND no trace-processor registrations, skip both the **replay** and the **replayability** checks, they are per-workflow, so there's nothing to evaluate; report both as \`n/a (nothing instrumented)\`, never \u2705. Still run the **plugin** and **SDK** checks: the SDK may be installed and stale, or on the legacy \`bitfab\` package needing the \`@bitfab/sdk\` rename, independent of whether any trace functions exist in this repo yet.)`,
-          next: "inspect/report"
-        },
-        {
-          id: "report",
-          kind: "action",
-          title: "Report the diagnosis and next actions",
-          body: `Summarize the setup health in one compact report:
-- **Auth**: authenticated as <account/org>, or not authenticated.
-- **Plugin**: up to date, or \`v<X> available\` (from step {{step:inspect/check-freshness}}).
-- **SDK**: installed / not installed; \`BITFAB_API_KEY\` set / not set; per workspace, \`current \u2192 latest\` when out of date, **and** call out any workspace on the legacy \`bitfab\` package that should switch to \`@bitfab/sdk\` (TypeScript, from \`renameFrom\`).
-- **Instrumented here**: the list of keys with \u2705 / \u26A0\uFE0F / \u2753 markers from step {{step:inspect/check-traces}}.
-- **Replay**: \u2705 covers all keys / \u26A0\uFE0F missing keys / \u274C none (from the replay-registry check in step {{step:inspect/check-freshness}}).
-- **Replayable**: \u2705 all roots replayable / \u26A0\uFE0F \`<key>\` root not replayable / \`n/a (nothing instrumented)\` (from the per-root replayability check in step {{step:inspect/check-freshness}}; flagged whether or not a replay registry module exists for the key; never \u2705 when nothing is instrumented).
-- **Subtree capture**: \u2705 wired / \u26A0\uFE0F \`@bitfab/sdk\` installed but no transform adapter in the real build path / \u274C \`@bitfab/sdk\` missing / \u274C Python below 3.12 / \`n/a (no opt-out roots)\` (from the subtree-capture check in step {{step:inspect/check-freshness}}).
-
-Then, for anything not healthy, name the most likely cause and the fix:
-- **Plugin or SDK out of date, or on the legacy \`bitfab\` package**: apply via the fix prompt below (upgrades the version and/or switches \`bitfab\` \u2192 \`@bitfab/sdk\`; same effect as \`{{cmd}}update\`).
-- **Replay missing or incomplete**: refresh via \`{{cmd}}setup replay\` (non-interactive; creates or extends registry entries to cover every key).
-- **Root not replayable**, two failure modes, with the fix matched to each: **(a) the root takes unserializable inputs** (live SDK/DB clients, HTTP req/res, streams, opaque contexts), with or without a replay registry module: move the trace boundary inward to a serializable-input function or refactor to introduce one; **(b) a bare trace-processor-only key** ({{traceProcessorNames}}) whose root is the processor's empty-input span: add a \`withTrace\`/\`trace\` root that wraps the run and takes its input in a supported subtree runtime, or route the run through the run wrapper ({{traceProcessorRootWrappers}}). Use a manual \`withSpan\`/\`@span\` root only when opt-out is technically unavailable. Either way, re-instrument via \`{{cmd}}setup modify\` (or \`{{cmd}}setup instrument\` for a fresh boundary). This is a code change, recommended here, not applied blanket.
-- **Opt-out roots without subtree capture**: every trace is the root alone, so tracing looks healthy and the traces are useless for per-step diagnosis, replay mocking, and prompt iteration. For TypeScript, use the installed SDK and wire the matching adapter into the build behind the server entrypoint, preserving existing config wrappers such as Sentry. For Python, this is a runtime upgrade to 3.12+; report it rather than attempting it.
-- **Instrumented but no traces**: the app hasn't run with tracing enabled, or \`BITFAB_API_KEY\` isn't set in the run environment. Run the app with the key loaded.
-- **Key set but traces aren't visible in the browser**: the API key belongs to a different organization than the one the browser is showing. A key is bound to one organization when it is created, and the browser shows the signed-in user's active organization. Have the user pick the key's organization in the in-app org switcher; if it isn't listed, the signed-in user isn't a member of it.
-- **Nothing instrumented**: run \`{{cmd}}setup instrument\`.
-- **Want to change what's captured**: run \`{{cmd}}setup modify\`.
-
-Then continue to the fix prompt. Inspect does not open Bitfab.`,
-          next: "inspect/offer-fixes"
-        },
-        {
-          id: "offer-fixes",
-          kind: "branch",
-          toolCalls: ["ask"],
-          title: "Offer to apply the available fixes",
-          body: `If the report surfaced anything stale or missing (plugin behind, SDK out of date or on the legacy \`bitfab\` package, replay registry modules missing/incomplete, or TypeScript subtree capture not wired), {{askVerb}} whether to apply them, each fix is then confirmed individually in the next step (nothing is changed blanket). If everything is healthy, skip the question and go straight to cleanup.
-
-{{branches}}`,
-          branches: [
-            {
-              when: "everything is already healthy (nothing to fix)",
-              next: "cleanup/finish"
-            },
-            {
-              option: {
-                letter: "A",
-                label: "Review and apply fixes",
-                description: "go through each fix one at a time, confirming before any change"
-              },
-              recommended: true,
-              next: "inspect/apply-fixes"
-            },
-            {
-              option: {
-                letter: "B",
-                label: "Just report",
-                description: "make no changes"
-              },
-              next: "cleanup/finish"
-            }
-          ]
-        },
-        {
-          id: "apply-fixes",
-          kind: "action",
-          toolCalls: ["bash", "read", "edit", "ask"],
-          commandCalls: ["update"],
-          title: "Apply the fixes (one at a time, confirm each)",
-          body: `**Apply fixes individually, confirm each before changing anything; never bundle them into one blanket change.** Go through only the items step {{step:inspect/check-freshness}} flagged as stale or missing, and for each, {{askVerb}} (one decision per question) and apply only if the user approves. Skip any they decline and continue to the next.
-
-- **Plugin behind**: {{askVerb}} to update; if yes, run \`{{command:update}} plugin\` and remind the user to restart {{editor}} so the new plugin loads.
-- **SDK out of date** (\`updateAvailable: true\`, \`renameFrom\` null), name the workspace and the \`current \u2192 latest\` jump, then {{askVerb}} to upgrade; if yes, run the package manager's upgrade from that workspace directory (the same commands \`{{cmd}}update\` uses): npm / pnpm / yarn / bun \`add @bitfab/sdk@latest\`; uv / poetry / pip \`bitfab-py@latest\`; \`bundle update bitfab\`; \`go get github.com/Project-White-Rabbit/bitfab-go@latest && go mod tidy\`. Read the manifest afterward to confirm the new version. Each workspace is its own decision.
-- **On the legacy \`bitfab\` package** (\`renameFrom\` non-null), this rewrites import sites, so **preview before touching code**: list every \`from "bitfab"\` / \`require("bitfab")\` site you would change, then {{askVerb}} to proceed. If yes, remove the old package and add the new one in one step (e.g. \`pnpm remove bitfab && pnpm add @bitfab/sdk@latest\`, or the npm / yarn / bun equivalent) and rewrite those imports to \`@bitfab/sdk\`. Do this even when \`current\` already equals \`latest\`, the rename is the fix. (TypeScript-only; Python / Ruby / Go package names don't change.)
-- **Replay missing or incomplete**: {{askVerb}} to refresh; if yes, run \`{{cmd}}setup replay\` to create or extend the scripts so every trace function key is covered (it is non-interactive).
-- **Subtree capture not wired** (TypeScript), this edits a build file, so **preview before touching code**: name the workspace, the adapter you would use, and the exact config file or start script you would change, then {{askVerb}} to proceed. If yes, use the installed SDK and wire the matching \`@bitfab/sdk/transform\` adapter: \`@bitfab/sdk/transform/next\` wrapping the existing \`next.config\`, the \`/vite\`, \`/rollup\`, \`/rolldown\`, \`/esbuild\`, \`/bun\`, \`/webpack\`, \`/rspack\`, \`/rsbuild\`, \`/babel\`, \`/nest\`, or \`/typescript\` entry in the existing build config, or \`--import @bitfab/sdk/transform/register\` on the real start command. Preserve every existing wrapper; never replace or bypass one. Python below 3.12 is a runtime upgrade, report it and do not attempt it.
-
-For unusual monorepos or private registries, defer to \`{{cmd}}update\`. Report what was applied and what the user declined. Do not open Bitfab.`,
-          next: "cleanup/finish"
-        }
-      ]
-    },
-    {
-      id: "switch-org",
-      title: "Switch Org",
-      stepStyle: "list",
-      intro: `Switch which Bitfab organization the plugin reads and writes. Triggered explicitly by \`{{cmd}}setup switch-org\` (or natural-language asks like "switch org" / "change org" / "switch to the <name> org" / "I'm in the wrong org"). The plugin's org is set by the API key in \`~/.config/bitfab/credentials.json\`; this lists the user's orgs, switches to the chosen one, and replaces that local key. Requires authentication. Does **not** open Bitfab.
-
-**The live browser does not follow on its own.** Switching persists the new active org server-side (so future sign-ins default to it) and replaces the plugin's key, but a browser tab that's already signed in keeps showing the old org until its session is re-minted. The org actually flips in the browser on the **next** Bitfab open (a fresh session whose org check sets the active organization in the browser) or when the user picks the org from the in-app org switcher.
-
-**The plugin key and the app's runtime key are separate.** Switching replaces only the plugin's credential in \`~/.config/bitfab/credentials.json\`. The \`BITFAB_API_KEY\` your application reads at runtime (from a \`.env\`-style file) is untouched, so traces your code sends keep landing in the **old** org until that key is updated too. The last step offers to do that.`,
-      steps: [
-        {
-          id: "status-check",
-          kind: "branch",
-          toolCalls: ["bash"],
-          commandCalls: ["status"],
-          title: "Check authentication",
-          body: `Switching orgs requires an authenticated plugin. Run the status check:
-
-\`\`\`bash
-{{command:status}}
-\`\`\`
-
-If **already authenticated**, continue to step {{step:switch-org/pick-org}}. If **not authenticated**, tell the user to sign in first with \`{{cmd}}setup login\`, then stop; do NOT run the login flow as part of switching.`,
-          branches: [
-            {
-              when: "already authenticated",
-              next: "switch-org/pick-org"
-            },
-            {
-              when: "not authenticated",
-              next: "cleanup/finish"
-            }
-          ]
-        },
-        {
-          id: "pick-org",
-          kind: "branch",
-          toolCalls: ["listOrganizations", "ask"],
-          title: "List the orgs and choose a target",
-          body: `Call {{tool:listOrganizations}} to list the organizations the signed-in user belongs to. Each entry has a name, the user's role, an \`id:\` (the \`authOrganizationId\`), and the org the plugin uses now is marked \`[current]\`.
-
-Choose the target org:
-- **If the user already named an org** (in their request), match it case-insensitively by name against the list and use that org's \`id\`. If the name matches none, or matches more than one, fall through to asking.
-- **If the only org is the current one**, there's nothing to switch to, so tell the user and stop (route to cleanup).
-- **Otherwise** {{askVerb}} which org to switch to. List each org by name and role, and mark the current one. Use the chosen org's \`id\`.
-
-Only ever use an \`id\` value returned by {{tool:listOrganizations}}; never invent one. Carry the chosen id into the next step.`,
-          branches: [
-            {
-              when: "the only org is the one already current (nothing to switch to)",
-              next: "cleanup/finish"
-            },
-            {
-              when: "a different target org was chosen",
-              next: "switch-org/perform-switch"
-            }
-          ]
-        },
-        {
-          id: "perform-switch",
-          kind: "branch",
-          toolCalls: ["bash"],
-          commandCalls: ["switchOrg"],
-          title: "Switch and confirm",
-          body: `Switch to the chosen org by passing its \`authOrganizationId\`:
-
-\`\`\`bash
-{{command:switchOrg}} <authOrganizationId>
-\`\`\`
-
-The command prints one JSON line; act on it:
-- \`{"event":"switched","status":"switched"|"already-aligned","authOrganizationId":"...","organizationName":"...","apiKey":"..."}\`: success. The plugin now reads and writes that org and its API key has been replaced locally. Tell the user in one line: the plugin is now connected to **<organizationName>**. Then tell them to select **<organizationName>** with the in-app org switcher to align their browser with the plugin. Opening a plugin page link does not change the browser's active organization. Hold on to the \`apiKey\` value from this JSON; the next step uses it to sync the app's local key, and you must never echo that value to the user.
-- \`{"event":"not-member","authOrganizationId":"..."}\`: the user isn't a member of that org. Report it; do not retry.
-- \`{"event":"error","reason":"..."}\`: report the reason.
-
-Do not print or ask for the API key, and do not surface the \`apiKey\` value to the user; the command replaces the plugin's copy for you and hands you that value solely for the next step.
-
-{{whens}}`,
-          branches: [
-            {
-              when: 'the command printed `{"event":"switched"}` (or `"already-aligned"`)',
-              description: "sync the app's local API key next",
-              next: "switch-org/update-local-env"
-            },
-            {
-              when: 'the command printed `{"event":"not-member"}` or `{"event":"error"}`',
-              description: "the plugin key was not replaced, so there is nothing local to sync",
-              next: "cleanup/finish"
-            }
-          ]
-        },
-        {
-          id: "update-local-env",
-          kind: "action",
-          toolCalls: ["grep", "glob", "ask", "read", "edit"],
-          title: "Offer to update the app's local API key",
-          body: `This step is reached only when the switch reported \`{"event":"switched"}\` (or \`"already-aligned"\`); a \`not-member\` or \`error\` result already routed to cleanup with nothing to sync.
-
-The switch replaced the **plugin's** key (in \`~/.config/bitfab/credentials.json\`). It did **not** touch the \`BITFAB_API_KEY\` your own application reads at runtime, so traces your code sends still land in the **old** org until that key is updated too.
-
-Check whether this project sets \`BITFAB_API_KEY\` locally: grep for \`BITFAB_API_KEY\` across \`.env\`-style files (\`.env\`, \`.env.local\`, \`.env.development\`, and similar) the app loads. Collect **every** file that assigns it, not just the first.
-- **If none is found**, there's nothing local to update, say so in one line and stop (route to cleanup).
-- **If found**, {{askVerb}} whether to update it to the new org's key, naming **all** the files (absolute paths) that hold it. If the user declines, leave them and stop.
-
-If the user agrees, use the \`apiKey\` value from the switch step's JSON output as the new key (use it directly, do **not** call any \`get_*_api_key\` tool here: that resolves a \`BITFAB_API_KEY\` process-env override ahead of the just-switched credential and can hand back the stale pre-switch key). Rewrite that value in place in **every** file you found, replacing the old value, so no loaded env file keeps a stale key. Do **not** print the key value. Then name each file (absolute path) you updated and note that an already-running dev server, REPL, or test runner may need a restart to pick up the new env value, since most file watchers reload code on save but not env files.`,
-          next: "cleanup/finish"
-        }
-      ]
-    },
-    {
-      id: "replay",
-      title: "Replay",
-      stepStyle: "list",
-      intro: `Create or update replay registry modules for instrumented trace functions. Requires instrumentation in the codebase; does **not** require existing traces, replay registry modules are created from trace function keys in the code, not captured trace data.
-
-The SDK-installed \`bitfab-run-scenarios\` command, the scenario runner, lets the team regression-test any registered trace function against production data with one command: it fetches historical traces or scenarios, runs them through the current code, and reports old vs. new outputs side-by-side. An SDK without \`bitfab-run-scenarios\` has the same command as \`bitfab-replay\`. The project owns only the registry module. **Go has no installed command: a Go project compiles its registry into its own command**, conventionally \`cmd/registry/main.go\`, which builds a \`bitfab.NewReplayRegistry()\` and passes it with \`os.Args[1:]\` to \`bitfab.RunReplayCLI\`. It runs as \`go run ./cmd/registry <pipeline> [flags]\` and takes the same flags. Wherever this phase says \`bitfab-run-scenarios --registry <path>\`, a Go project uses that command instead.
-
-**Relationship to Instrument.** Instrument's write-instrumentation step writes each replay pipeline alongside the instrumentation edits. Run this mode standalone (\`{{cmd}}setup replay\`) to catch pre-existing trace function keys that predate that step or were added outside the skill.
-
-**Source of truth:** two pages, read both before creating or modifying a replay registry module. Do not improvise from memory.
-- **Canonical \`replay\` API signature, options, and return shape:** \`/reference/typescript.md\`, \`/reference/python.md\`, \`/reference/ruby.md\`, \`/reference/go.md\`. Use this for the exact field names (\`result\` / \`originalOutput\` vs \`original_output\`), default \`limit\`, \`maxConcurrency\`/\`max_concurrency\`, error behavior.
-- **Copy-pasteable registry template + installed-command contract + input serialization caveat:** \`/typescript-sdk.md\`, \`/python-sdk.md\`, \`/ruby-sdk.md\`, \`/go-sdk.md\`. Use this for the language-specific registry shape and the standard \`bitfab-run-scenarios --registry <path> <pipeline>\` invocation (Go: \`go run ./cmd/registry <pipeline>\`).`,
-      steps: [
-        {
-          id: "gather-keys",
-          kind: "action",
-          toolCalls: ["grep", "glob"],
-          title: "Gather all trace function keys",
-          body: "**Gather all trace function keys** by searching for SDK patterns ({{sdkPatterns}}). This is the source of truth for what replay must cover.",
-          next: "replay/find-existing-scripts"
-        },
-        {
-          id: "find-existing-scripts",
-          kind: "action",
-          toolCalls: ["glob", "grep"],
-          title: "Search for existing replay registries",
-          body: "**Search for existing replay registry modules**: files matching `scripts/replayRegistry.*`, `scripts/replay_registry.*`, or `cmd/registry/main.go`, or files defining an SDK `ReplayRegistry` / `defineReplayRegistry` / `NewReplayRegistry` (fall back to direct replay API calls for legacy scripts).",
-          next: "replay/compare-coverage"
-        },
-        {
-          id: "compare-coverage",
-          kind: "branch",
-          toolCalls: ["read"],
-          title: "Compare coverage and act",
-          body: `**Compare coverage.** Replay is non-interactive once entered, do not ask the user whether to create or add registry modules. In TypeScript, \`getRetellIntegration(key).replays()\` covers \`<key>\` and \`<key>.call\`, and \`getLiveKitIntegration(key, { callTraceFunctionKey }).replays({ turn, call })\` covers \`<key>\` for \`turn\` and the call key for \`call\`, without those keys written in the registry. Determine which case applies:
-- **All keys already have replay registry entries:** verify one project registry module exports or defines the SDK \`ReplayRegistry\` / \`defineReplayRegistry\` and every entry references the exact production root. The SDK-installed \`bitfab-run-scenarios\` executable owns the Replay Output Contract and all common flags; the project module must not invoke a runner or reimplement flags. Legacy expanded scripts should be migrated to a registry-only module. Once every key is registered, proceed to the replayable-root review.
-- **Some keys are missing entries, or no replay registry exists yet:** add the missing entries or create the registry module next.`,
-          branches: [
-            {
-              when: "every trace function key already has a conformant registry entry (coverage complete)",
-              next: "replay/safety-net"
-            },
-            {
-              when: "one or more keys still need a registry entry or module",
-              next: "replay/create-scripts"
-            }
-          ]
-        },
-        {
-          id: "create-scripts",
-          kind: "action",
-          toolCalls: ["webFetch", "write", "edit"],
-          title: "Create or update replay registry",
-          body: `**Create the replay registry module** adapted to this codebase. Ground it in the docs, not memory: fetch \`https://docs.bitfab.ai/reference/<language>.md\` for the canonical registry shape, then \`https://docs.bitfab.ai/<language>-sdk.md\` for the module template, the executable command, and the worked example under "When the traced function needs the app's dependencies". Quote the exact registry export convention and command in your plan.
-
-The project file holds only app imports and bootstrap, registry entries, and per-function defaults (\`adaptInputs\` / \`adapt_inputs\`, mock overrides, database branching). The SDK-installed \`bitfab-run-scenarios\` executable loads it through \`--registry\` and owns everything else: every flag (\`--limit\`, \`--trace-ids\`, \`--dataset-ids\`, \`--mock\`, the required \`--code-change\`, and the rest), progress callbacks, code-change capture, the stderr summary, stdout JSON, and \`BITFAB_REPLAY_RESULT_PATH\`. The registry never invokes a replay runner and never parses, forwards, or prints any of that. The one exception is Go, whose registry command ends by passing \`os.Args[1:]\` to \`bitfab.RunReplayCLI\`, which then owns all of it. The non-negotiables are:
-{{registryPlacementRules}}
-- **Register the production root itself, with the app's own client.** For a decorated root, register the decorated function directly: its trace function key comes from the decorator, and a plain closure around it (for example \`(x) => fn(x)\`) carries no key and nests a duplicate root. For a TypeScript decorated method, register \`instance.method.bind(instance)\`, which keeps its key. For Python class methods, register \`Class.method\` or a bound \`instance.method\`; for Ruby, the production \`receiver\` and \`method_name\`; for Go, the production function or method value with \`TraceFunctionKey\`, since a plain Go function carries no key. Import the \`Bitfab\` client the instrumentation uses; never construct a second one. Never register a stub or identity function; reshape old inputs with the entry's input adapter instead.
-- **Replay root parity (hard rule):** for keys with a decorated or manually wrapped root function, the function stored in the registry must be the exact same exported top-level traced wrapper that production/runtime calls to create the root span. You must do this unless it is genuinely impossible in the host app; inconvenience, extra refactoring, an inline wrapper, or needing to move code is not impossible. If production creates that wrapper inline inside a route, job, handler, callback, or local file scope, extract it into the nearest appropriate service/module, export it, and update both production and replay to import and call that same symbol. Do not replay a convenient inner helper unless that exact helper is also the production root traced wrapper. Avoid duplicate semantic wrappers split across production and replay with names like \`runX\`, \`processX\`, or \`generateX\`. For handler-instrumented keys with explicit-key replay, verify parity against the production keyed handler/run-wrapper entrypoint that re-invokes the same framework entrypoint production calls. If exported-symbol parity is impossible, stop and document the concrete blocker.
-- **Replay root parity verification:** when reporting replay setup completion, include the required final verification section: \`Replay root parity:\`, \`Production root symbol:\`, \`Production import/path:\`, \`Replay symbol:\`, \`Replay import/path:\`, \`Same symbol? yes/no\`, and \`If no, why is this impossible?\`.
-- **Handler-instrumented keys (no decorated function in the app) register an explicit key.** When a key is recorded only via a framework handler ({{keyedHandlerKeyRefs}}), register the plain callable that re-invokes the same production framework entrypoint, plus the key explicitly (TypeScript \`traceFunctionKey\`; Python/Ruby \`trace_function_key\`). The callable receives the recorded root input and reconstructs only the runtime wiring the production entrypoint needs. Every unsafe production action reached through that wiring must remain behind a replay-mockable marked span. Use a no-op only for a genuinely replay-only callback slot with no production action and no recorded call to mock.
-- **Load the app normally, through its own wiring.** The registry imports app code as a library, with the project's normal env loader and the module-scoped clients, config, and models the app expects. When production builds the agent and its tools in a factory at startup, call that same factory once in the registry and register the traced function it returns. Never hand-build a smaller toolset or a replay-only agent.
-- **Handler wiring safety:** synthesize only genuinely replay-only slots with no production action and no recorded call to mock. Every production billing, notification, write, or other unsafe callback must retain its real wiring behind a selected replay-mockable marked span. For factory-created instrumented functions (taking session or stream writers via closure), the wrapper may pass:
-  - Stream/socket writers: no-op (\`{ write: () => {}, merge: () => {} }\`), no client on the other end
-  - Session/request identifiers: minimal stub with the fields the function reads
-- **A TypeScript opt-out root needs the transform in the application build, not only in replay.** \`bitfab-run-scenarios\` loads the transform for the registry by itself, but it replays traces the application recorded. If the application build has no \`@bitfab/sdk/transform\` adapter, those traces hold the root alone, so there is no recorded output to serve and every call beneath the root runs for real. Before finishing, find the adapter in the build config or start command for each \`withTrace\`/\`trace\` key, and wire the matching one when it is missing (\`@bitfab/sdk/transform/next\`, the bundler plugin, or \`--import @bitfab/sdk/transform/register\` on the real start command), preserving existing config wrappers.
-- **Caveat: watch for module-level import side effects.** Loading the registry transitively runs the app's module initialization before replay interception exists. If that opens listeners, binds ports, or performs unsafe external actions, stop and move those actions behind a replay-mockable boundary.`,
-          next: "replay/safety-net"
-        },
-        {
-          id: "safety-net",
-          kind: "branch",
-          toolCalls: ["ask", "edit"],
-          refs: ["refactor-confirmation"],
-          title: "Legacy instrumentation with a non-replayable root",
-          body: `**Legacy instrumentation with a non-replayable root.** First decide whether any instrumented trace function can't be replayed from the replay registry module. Two failure modes: **(1) not invocable**, the function isn't exported or is defined inline in a route handler; **(2) not replayable**, its root takes unserializable inputs (live SDK/DB clients, HTTP \`Request\`/\`Response\`, stream writers, sockets, opaque request contexts), so even an invocable call replays with empty or stubbed args. Such functions were introduced before Instrument's trace-boundary serializability requirement, or via another path. Reason from each function's signature and visibility, and where a captured trace exists for the key, compare the signature against the trace data: an empty or \`<unserializable: ...>\`-stubbed recorded root input confirms the root isn't replayable. Do not execute replay to detect this. **A root whose only live arguments are objects the app builds from its own code (tools with their functions, clients, callbacks) is replayable, not a failure:** the recording keeps the rest of its input, and the registry entry rebuilds those objects in its input adapter with the same code production uses (see the create step). Treat it as replayable once the entry does that.
-
-**Keyed root-handler keys are not affected.** A key registered only via a callback handler or a trace-processor run wrapper ({{replayableRootHandlerNames}}) has no decorated function by design and records the framework's serializable input as the root; create its pipeline with the key-based replay pattern from step {{step:replay/create-scripts}} instead of offering these resolutions. **Bare trace-processor-only keys ({{traceProcessorNames}} over plain \`run()\`) ARE affected, not exempt:** the processor records an empty-input root, so a processor-only key without the run wrapper or an application root is not replayable. Offer "add a \`withTrace\`/\`trace\` root that takes the run input, or route the run through the run wrapper" in supported subtree runtimes; offer a manual span root only when opt-out is technically unavailable.
-
-{{whens}}
-
-If one or more functions can't be invoked or aren't replayable, {{askVerb}} offering Instrument's trace-boundary resolutions:
-
-{{branches}}
-
-**If the user picks "Refactor" (or a boundary move that requires rewriting callers), present a refactor plan labeled as *visibility* or *structural* and get a second confirmation before modifying code (the "Refactor confirmation" rules below say what the plan must contain).**`,
-          branches: [
-            {
-              when: "every instrumented function is invocable from the replay registry module and its root is replayable (nothing left to resolve)",
-              description: "nothing to resolve",
-              next: "scenarios/register-functions"
-            },
-            {
-              option: {
-                letter: "A",
-                label: "Move the trace to an inner function"
-              },
-              next: "scenarios/register-functions"
-            },
-            {
-              option: { letter: "B", label: "Refactor" },
-              recommended: true,
-              next: "scenarios/register-functions"
-            },
-            {
-              option: {
-                letter: "C",
-                label: "Leave as-is",
-                description: "add a header comment explaining why this one can't be replayed later (it can't be called directly, or it records no inputs to replay from over plain run() with an empty-input root) and flag that the script will rot"
-              },
-              next: "scenarios/register-functions"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: "scenarios",
-      title: "Scenarios",
-      stepStyle: "list",
-      intro: "Tell Bitfab the parameters of each registered function, then offer scenarios written from descriptions, so the user can test the function before it has ever run. TypeScript and Python only: Ruby and Go cannot replay scenarios.",
-      steps: [
-        {
-          id: "register-functions",
-          kind: "branch",
-          toolCalls: ["bash"],
-          title: "Register the functions' parameters",
-          body: `For a TypeScript or Python replay registry, run the SDK-installed \`bitfab-register --registry <registry-path>\` from the project directory, with the same runner as \`bitfab-run-scenarios\` (\`pnpm exec\`, \`uv run\`, or \`poetry run\`). It reads each registered function's parameters and sends them to Bitfab without calling the function. Report its one line per function. A function it could not read is listed and not sent: say so and go on.
-
-When the command is not found, the installed SDK is older than \`bitfab-register\`. Say in one line that \`{{cmd}}update\` brings it, and finish without offering scenarios.
-
-{{whens}}`,
-          branches: [
-            {
-              when: "the registry is TypeScript or Python and `bitfab-register` sent at least one function",
-              next: "scenarios/offer-scenarios"
-            },
-            {
-              when: "the project is Ruby or Go, there is no registry, or `bitfab-register` is missing or sent nothing",
-              next: "cleanup/finish"
-            }
-          ]
-        },
-        {
-          id: "offer-scenarios",
-          kind: "branch",
-          toolCalls: ["ask"],
-          title: "Offer scenarios from descriptions",
-          body: `Offer to write a few scenarios for a registered function now, so the user can run it without waiting for a first trace. {{branches}}`,
-          branches: [
-            {
-              option: { letter: "A", label: "Write a few scenarios" },
-              recommended: true,
-              next: "scenarios/create-scenarios"
-            },
-            {
-              option: { letter: "B", label: "Not now" },
-              next: "cleanup/finish"
-            }
-          ]
-        },
-        {
-          id: "create-scenarios",
-          kind: "action",
-          toolCalls: ["saveScenario"],
-          title: "Create the scenarios and set their world",
-          body: `Read the function and its callers, then draft three to five situations it should handle, each a sentence or two saying the situation and what should happen. Show them to the user and create the ones they keep with {{tool:saveScenario}} (\`traceFunctionKey\` set to the function's trace function key, \`scenarios\` with one entry per situation). Then give each its inputs: {{tool:saveScenario}} with its \`scenarioId\` and \`generate: true\` writes them from the description and the function's parameters, or send them yourself with {{tool:saveScenario}} (\`scenarioId\`, \`input\`). When the function reads a service with a sandbox, send that sandbox's starting state with {{tool:saveScenario}} (\`sandboxes\`). End with the command that runs them, \`bitfab-run-scenarios --registry <registry-path> <trace-function-key> --scenario-ids <id>,<id> --code-change working-tree --experiment-group-id <new UUID> --experiment-group-name "<what the run tests>"\`, and say that the first run of each becomes its trace. Do NOT run it yourself: it calls the function for real wherever nothing is mocked.`,
-          next: "cleanup/finish"
-        }
-      ]
-    },
-    {
-      id: "db-snapshot",
-      title: "DB Snapshot",
-      stepStyle: "list",
-      intro: `Set up the **Postgres sandbox** (per-trace database snapshots for replay) so the team can re-run a historical trace against the database state that existed *when the trace was captured*, not today's data. This is what makes replay trustworthy for any code that reads stored state (a refund decision over a since-cancelled order, a retrieval step over last week's rows). Triggered explicitly by \`{{cmd}}setup db-snapshot\`, never reached from \`wizard\`.
-
-**This registry-based setup flow supports TypeScript, Python, and Ruby.** Go also supports database-snapshot replay through its programmatic API. For Go, point to https://docs.bitfab.ai/go-sdk.md and https://docs.bitfab.ai/reference/go.md for \`ReplayOptions.DBBranch\` and \`GetCurrentReplayBranch(ctx)\`, then stop this registry-specific flow.
-
-**Capture is automatic in current SDKs, there is nothing to turn on.** Eligible root traces captured by an SDK version with always-on snapshot references pin the wall-clock instant they ran (no client config required), so those traces can later be replayed against their historical DB state, subject to replication lag. Older traces without a snapshot reference use the normal database path. Setup is therefore just two pieces:
-1. **Connect the database once** in the Bitfab dashboard, on the **Sandboxes** page under **Postgres sandbox**. The source database can be **any Postgres**: Bitfab provisions a branchable managed copy from it. A one-time, dashboard-side step that applies to the whole organization.
-2. **Wire replay** to read the per-trace branch URL: turn the Postgres sandbox on in the replay call (\`sandboxes: { postgres: true }\` in TypeScript, \`sandboxes={"postgres": True}\` in Python, \`db_branch: true\` in Ruby) and, inside the replayed function, connect using the sandbox's URL instead of your live \`DATABASE_URL\`.
-
-**Source of truth:** read https://docs.bitfab.ai/db-branching.md (the end-to-end, per-language setup) and your SDK's reference (\`/reference/typescript.md\`, \`/reference/python.md\`, \`/reference/ruby.md\`) for the exact \`replay\` / branch-accessor signatures before editing any code. The replay option and the accessor names differ per SDK, do not improvise from memory.`,
-      steps: [
-        {
-          id: "preflight",
-          kind: "branch",
-          toolCalls: ["bash", "read", "grep", "glob"],
-          commandCalls: ["status", "login"],
-          title: "Check auth and detect the SDK language",
-          body: `**Confirm the SDK language.** This registry-based flow supports **TypeScript, Python, and Ruby**. If the project is **Go**, explain that its SDK supports database-snapshot replay through the programmatic API, point to https://docs.bitfab.ai/go-sdk.md and https://docs.bitfab.ai/reference/go.md for \`ReplayOptions.DBBranch\` and \`GetCurrentReplayBranch(ctx)\`, and route to cleanup.
-
-**Check authentication.** Run:
-
-\`\`\`bash
-{{command:status}}
-\`\`\`
-
-If it reports not authenticated, run \`{{command:login}}\` (blocks until the browser login completes), then continue.
-
-**Locate the replay registry module(s)** you'll edit later: search for files importing/calling the SDK's \`replay\` (commonly under \`scripts/\`). If there are **no** replay registry modules yet, tell the user to run \`{{cmd}}setup replay\` first to create them, then come back (route to cleanup), DB-snapshot augments an existing replay registry module, it does not create one from scratch. No client-config edit is needed: snapshot capture is always on, so there is nothing to add to \`new Bitfab({ ... })\`.`,
-          branches: [
-            {
-              when: "the project is Go, or there are no replay registry modules to augment yet",
-              next: "cleanup/finish"
-            },
-            {
-              when: "the project is TypeScript, Python, or Ruby and has a replay registry module to augment",
-              next: "db-snapshot/connect-db"
-            }
-          ]
-        },
-        {
-          id: "connect-db",
-          kind: "action",
-          toolCalls: ["dbConnectionStatus"],
-          title: "Connect the database in the dashboard",
-          body: `Call {{tool:dbConnectionStatus}} once to read the current state:
-- **\`connected\`**: the database is already connected and provisioned. Tell the user, and continue to the next step.
-- **\`none\`**: no database is connected yet. The tool's response includes the exact **Sandboxes** URL. Relay it to the user and ask them to open it, pick **Postgres sandbox**, and under **Setup** paste their Postgres connection string (or connect their Neon project directly). Provisioning the branchable copy takes a few minutes.
-- **\`checking\`**: a connection is already provisioning; continue to the wait step.
-- **\`failed\`**: a previous attempt failed. Point the user back to the Sandboxes page (Postgres sandbox, under Setup) to re-check the connection string, then continue.
-
-Do **not** ask the user to set any \`BITFAB_NEON_*\` or \`NEON_API_KEY\` environment variables, those are Bitfab-side server config, not customer config. The customer only pastes their source Postgres URL in the dashboard.`,
-          next: "db-snapshot/await-connection"
-        },
-        {
-          id: "await-connection",
-          kind: "branch",
-          toolCalls: ["dbConnectionStatus"],
-          title: "Wait until the database is connected",
-          body: `Poll {{tool:dbConnectionStatus}} until the database is \`connected\`. Provisioning (source discovery + engine setup) takes a few minutes, so this loops:
-
-{{whens}}
-
-When the status is \`checking\`, wait ~15 seconds before calling the tool again, do not hammer it. When it is \`none\` or \`failed\`, the user hasn't finished connecting (or it errored); re-surface the Sandboxes URL, give them a moment, then re-check. Only proceed once it reports \`connected\`.`,
-          branches: [
-            {
-              when: "status is connected",
-              description: "the branchable copy is provisioned, continue to wiring replay",
-              next: "db-snapshot/wire-replay"
-            },
-            {
-              when: "status is checking",
-              description: "still provisioning, wait ~15s, then re-check",
-              next: "db-snapshot/await-connection"
-            },
-            {
-              when: "status is none or failed",
-              description: "not connected yet, re-surface the Sandboxes URL, then re-check",
-              next: "db-snapshot/await-connection"
-            }
-          ]
-        },
-        {
-          id: "wire-replay",
-          kind: "action",
-          toolCalls: ["read", "edit", "write", "grep", "webFetch"],
-          title: "Wire the replay branch into the replay registry module",
-          body: `Update the replay registry module(s) from step {{step:db-snapshot/preflight}} so the replayed function connects to the per-trace branch. Ground every edit in https://docs.bitfab.ai/db-branching.md and your SDK's \`replay\` / branch-accessor reference, fetch the page for the project's language first; the replay option and the accessor names differ per SDK.
-
-1. **Turn the Postgres sandbox on** in the replay call. That branches with the mirror's own sizing. Use the form for the project's language. The forms below need TypeScript or Python SDK 0.83.1 or later; on an older SDK run \`{{cmd}}update\` first. To tune the branch's compute or warm-up SQL, pass \`postgresSandbox({ minCu, maxCu, warmupSql })\` (TypeScript) or \`postgres_sandbox(min_cu=..., max_cu=..., warmup_sql=...)\` (Python) in \`sandboxes\` instead of the mode. The older \`dbBranch\` / \`db_branch\` option is deprecated in TypeScript and Python, and the replay command's \`--db-branch\` and \`--no-db-branch\` flags are removed there:
-
-**TypeScript**: \`sandboxes\` on the replay options:
-
-\`\`\`ts
-const result = await client.replay("my-function", myInstrumentedFn, {
-  limit: 10,
-  sandboxes: { postgres: true },
-  experimentGroupId: randomUUID(),
-  experimentGroupName: "Database branch check",
-})
-\`\`\`
-
-**Python**: \`sandboxes=\`:
-
-\`\`\`python
-result = client.replay(
-    my_instrumented_fn,
-    limit=10,
-    sandboxes={"postgres": True},
-    experiment_group_id=str(uuid.uuid4()),
-    experiment_group_name="Database branch check",
-)
-\`\`\`
-
-**Ruby**: \`db_branch:\`:
-
-\`\`\`ruby
-result = client.replay(
-  receiver, :my_method,
-  trace_function_key: "my-function",
-  limit: 10,
-  db_branch: true,
-  experiment_group_id: SecureRandom.uuid,
-  experiment_group_name: "Database branch check",
-)
-\`\`\`
-
-2. **Inside the replayed function, connect through the branch URL** instead of your live \`DATABASE_URL\`. The accessor returns the branch resolved for the item currently running, or null when there is none:
-- **TypeScript:** \`const url = postgresSandboxUrl()\`, which is the sandbox inside a replay item and \`process.env.DATABASE_URL\` everywhere else (pass \`{ envKey }\` when the app reads another variable)
-- **Python:** \`url = postgres_sandbox_url()\`, which is the sandbox inside a replay item and \`os.environ["DATABASE_URL"]\` everywhere else (pass \`env_key=\` when the app reads another variable)
-- **Ruby:** \`branch = Bitfab.current_replay_branch\`, then \`url = branch ? branch.database_url : ENV["DATABASE_URL"]\`
-
-Always keep the fallback (the TypeScript and Python helpers above include it): the branch accessor is **null** on the normal live request path, and for traces captured before the SDK version that added always-on snapshot capture.
-
-3. **Resolve the connection per call, not at module/import time.** A pool created once at import (a module-level \`Pool\` / engine / connection bound to \`DATABASE_URL\`) will never see the branch URL. If the app pins its DB client at import, refactor so the replayed function can build (or be handed) a client from the branch URL for the duration of the item. Flag this when you spot an import-time pool, it's the most common reason a wired replay still hits production data.
-
-Leave the live request path untouched: only the replayed function reads the branch. (Optional, TypeScript only: you can pass \`dbSnapshot: { provider: "neon" }\` to \`new Bitfab({ ... })\` to pin the provider at capture time. It is **not required**: capture works without it; the provider is otherwise resolved at replay time.)`,
-          next: "db-snapshot/smoke-test"
-        },
-        {
-          id: "smoke-test",
-          kind: "action",
-          toolCalls: ["bash", "read", "grep", "searchTraces"],
-          title: "Smoke-test the branch injection",
-          body: `Verify the wiring end-to-end with one **freshly captured, exactly identified** trace. Capture is automatic in current SDKs, but older traces may have no snapshot reference and would use the normal database path, so \`--limit 1\` is never an acceptable selector here:
-
-1. Resolve the exact fresh trace ID. Before triggering the instrumented function, call {{tool:searchTraces}} with \`{ traceFunctionKey: "<key>", limit: 10 }\` and retain the returned IDs. Record the current timestamp, then run the instrumented function once (or have the user trigger it). Poll the same search once or twice and compare the returned IDs with the before set. Select the ID only when exactly one new root trace has a timestamp after the recorded time. If there are zero new IDs, stop and report that no fresh trace arrived; if concurrent traffic produces more than one candidate, stop and ask the user for the intended trace ID. \`search_traces\` does not return trace inputs, so never guess based on an assumed input match. Confirm the exact ID is eligible by calling {{tool:searchTraces}} with \`{ traceFunctionKey: "<key>", traceIds: ["<fresh-trace-id>"], hasDbSnapshot: true, limit: 1 }\`. If it is absent, do not replay it: report that the fresh trace did not capture a snapshot and diagnose SDK freshness/database connection first.
-2. **Mandatory replay-safety check, before any replay command.** Read the replay registry module, the real production root it imports, and every reachable external-action span. Inventory database writes, outbound mutations, queue publishes, email, payments, filesystem writes, and similar unsafe actions. Confirm each one is behind a manual replay-mockable descendant selected by the registry entry's actual strategy and has a serializable recorded output; \`mock: "marked"\` requires \`mockOnReplay\` on that boundary. Confirm the boundary runs in the same replay context: Python worker threads require \`trace_across_threads=True\`; Python async-generator spans cannot be mocked; Ruby child threads, pre-created consumers, and processes do not inherit replay interception; TypeScript synchronous selected spans cannot use lazy \`marked\` output and may use \`all\` only when freezing every matched child is acceptable. Also reject unsafe import-time/module initialization, because it runs before replay interception. Confirm the replay call requests \`dbBranch\` / \`db_branch\`. If any unsafe action is unselected, unmockable, outside context, or uncertain, **do not run the smoke test**; report the exact blocker and required boundary change. Mocking, not the app environment, is the safety boundary.
-3. Run the SDK-installed replay command against only the verified ID using \`--trace-ids <fresh-trace-id>\` (for example, \`pnpm with-env bitfab-run-scenarios --registry scripts/replayRegistry.ts <pipeline> --code-change skip --trace-ids <fresh-trace-id> --experiment-group-id <new UUID> --experiment-group-name "Setup instrumentation check"\`, \`poetry run bitfab-run-scenarios --registry scripts/replay_registry.py <pipeline> --code-change skip --trace-ids <fresh-trace-id> --experiment-group-id <new UUID> --experiment-group-name "Setup instrumentation check"\`, or \`bundle exec bitfab-run-scenarios --registry scripts/replay_registry.rb <pipeline> --code-change skip --trace-ids <fresh-trace-id> --experiment-group-id <new UUID> --experiment-group-name "Setup instrumentation check"\`, with the app's normal environment loader). Pass \`--code-change skip\`: this run checks the instrumentation, not a code change. Every replay needs an experiment group, one series of experiments testing one thing: generate a new UUID for \`--experiment-group-id\`, since this check starts its own group. Never substitute \`--limit 1\`.
-4. Confirm the branch was injected: inside the replayed function, \`getCurrentReplayBranch()\` (TypeScript), \`get_current_replay_branch()\` (Python), or \`Bitfab.current_replay_branch\` (Ruby) must be non-null. Compare its \`databaseUrl\` / \`database_url\` host and database with the app's normal \`DATABASE_URL\`; they should differ. Print the experiment URL from the replay output (\`experimentUrl\` in TypeScript, \`experiment_url\` in Python/Ruby; older SDKs print \`testRunUrl\` / \`test_run_url\`) so the user can open the experiment.
-
-If the branch accessor is null for a freshly captured trace, check that the source database is connected, that the trace actually carries a snapshot reference, and that the SDK supports always-on capture (upgrade with \`{{cmd}}update\` when needed). Re-check the Postgres sandbox's status on the Sandboxes page in step {{step:db-snapshot/connect-db}}; there is no separate replay-environment active flag.
-
-Caveats to surface to the user: each branch lease is short-lived (a few minutes) and is created fresh per replay item; the branch reflects the source database's state at the snapshot instant, bounded by replication lag (typically sub-second to a few seconds).`,
-          next: "cleanup/finish"
-        }
-      ]
-    },
-    {
-      id: "templates",
-      title: "Templates",
-      stepStyle: "list",
-      intro: `Iterate on span-rendering templates for one trace function. Read the current template and reference, apply the requested change, then save it with traceFunctionKey set. Provide the regular template-preview link when useful. Keep review decisions in chat.`,
-      steps: [
-        {
-          id: "pick-function",
-          kind: "branch",
-          toolCalls: ["ask", "listFunctions", "grep", "glob"],
-          title: "Resolve the trace function key",
-          body: `If the user passed a key as the argument, use it directly and continue.
-
-Otherwise, pick the function:
-
-1. Call {{tool:listFunctions}} to enumerate the org's traced functions. The tool returns flat \`FUNCTION: <key>\` lines; work from those keys directly. Use **only** the keys returned: do NOT invent or infer descriptions of what each function does from its name. Key names are often ambiguous, and guessing produces hallucinated summaries that confuse the user.
-2. Grep this repo for each key in parallel (across \`*.ts\`, \`*.tsx\`, \`*.py\`, \`*.rb\`, \`*.go\`, \`*.baml\`) so you know which keys are instrumented here. Mark each as \u2705 instrumented here (with file path) or \u26A0\uFE0F not found in this repo.
-3. Present a compact list in the question text showing only: \`<key>\` \xB7 \`<repo marker + path>\`. No invented summaries.
-4. {{askVerbCap}} with 2 options: the recommended function (prefer \u2705 instrumented here, and matching session context when one is clearly relevant) and a free-text "Type a function key" option. If nothing is instrumented in this repo, say so explicitly in the question, don't hide it.
-
-{{whens}}`,
-          branches: [
-            {
-              when: "argument supplied",
-              description: "use it as the trace function key and continue",
-              next: "templates/load-reference"
-            },
-            {
-              when: "no argument",
-              description: "list trace functions, ask the user, then continue with the chosen key",
-              next: "templates/load-reference"
-            }
-          ]
-        },
-        {
-          id: "load-reference",
-          kind: "action",
-          toolCalls: ["getTemplateReference"],
-          title: "Load the template reference",
-          body: `Call {{tool:getTemplateReference}} **once** before any edit. It returns a stable agent-facing schema for Bitfab span templates: the rendering engine (Nunjucks, Jinja2-compatible), the render-context shape (top-level keys, \`SpanData\` / \`ParsedSpanData\`), the registered custom filters and tests, common patterns from the live default templates, and error-fallback behavior. Without this you cannot write a correct edit; references to undeclared variables silently render empty in production.
-
-Hold the reference in your working context for the rest of the loop. Do NOT call it again on subsequent edits.`,
-          next: "templates/ground-in-code"
-        },
-        {
-          id: "ground-in-code",
-          kind: "action",
-          toolCalls: ["grep", "glob", "read"],
-          title: "Ground edits in the user's code",
-          body: `Before opening the preview, grep the codebase for the trace function key (\`<key>\`) so you can see what the function actually does. The user's "change" requests are usually about surfacing something domain-specific (an input field, a tool name, a context label), and knowing the function helps you map the request to the right span type and the right field path. If grep returns nothing (the function has been renamed or the user is operating on traces from a different repo), continue without it.`,
-          next: "templates/check-traces"
-        },
-        {
-          id: "check-traces",
-          kind: "branch",
-          toolCalls: ["searchTraces"],
-          title: "Verify a trace exists for the function",
-          body: `The preview page renders the most recent trace for the function. Without at least one trace it has nothing to render, so check before opening it.
-
-Call {{tool:searchTraces}} with \`{ traceFunctionKey: "<key>", limit: 1 }\`. If the response contains a trace ID, continue. If the response indicates no traces exist (e.g. \`No traces found matching the filter criteria.\`), exit and tell the user in one short line: \`No traces yet for <key>. Run your app to generate one, then re-run \\\`{{cmd}}setup templates <key>\\\` to preview.\` Do NOT block waiting; the user re-invokes when they have a trace.
-
-{{whens}}`,
-          branches: [
-            {
-              when: "trace exists",
-              description: "continue and choose the preview mode",
-              next: "templates/preview-mode"
-            },
-            {
-              when: "no traces yet for this function",
-              description: "exit and tell the user to generate a trace and re-run",
-              next: "cleanup/finish"
-            }
-          ]
-        },
-        {
-          id: "preview-mode",
-          kind: "branch",
-          toolCalls: ["ask"],
-          title: "Edit inline, or open the live preview page",
-          body: `The user can watch template saves in a trace they already have open, or on the template-preview page. Both update through normal template:updated events. Offer a preview link when useful. Ask for requested changes in chat. {{whens}}`,
-          branches: [
-            {
-              when: "edit inline against the trace already on screen",
-              description: "skip the preview; edit in place while the user's current view updates live",
-              next: "templates/edit-loop"
-            },
-            {
-              when: "open the live preview page",
-              description: "provide the preview link, then enter the edit loop",
-              next: "templates/open-preview"
-            }
-          ]
-        },
-        {
-          id: "open-preview",
-          kind: "action",
-          toolCalls: ["bash"],
-          commandCalls: ["startTemplatePreview"],
-          title: `Provide the template-preview link`,
-          body: "Run {{command:startTemplatePreview}} <key> and relay the returned URL as a clickable link. Continue the template edit loop in chat. Template saves update the preview through normal organization events. The link command exits immediately.",
-          next: "templates/edit-loop"
-        },
-        {
-          id: "edit-loop",
-          kind: "branch",
-          toolCalls: ["ask", "bash", "getTemplate", "saveTemplate"],
-          title: `Edit templates with the user`,
-          body: `Each edit is driven by the user\u2019s request in chat. Include traceFunctionKey: <key> in every template read and save. Ask which span or region they mean when unclear.
-
-2. Ask the user what they want changed in the trace view. Identify the span type and rendered region from their answer. If that is ambiguous, clarify it in chat before editing. Both the regular trace view and the linked preview update on save.
-
-3. Call {{tool:getTemplate}} with \`spanType\` and \`traceFunctionKey: <key>\` to read the **live** content. The response labels its source: \`scoped to traceFunctionKey "<key>"\` (a per-key row already exists), \`org-global override\` (no per-key row yet, this is your seed for the first save), or \`source: file <name>\` (no DB rows at all). **Always** read before write: the prior round may have edited the same template, and overwriting blindly drops that work.
-4. Edit the returned source in-context, **one focused change per round**. Resist the urge to bundle multiple unrelated tweaks into a single save: small steps let the user see each effect land on the preview and redirect mid-loop if the change isn't quite right. Stay inside the documented Nunjucks variables and filters (per the reference). Don't introduce \`{% extends %}\`; the assembler injects into \`base.njk\`'s content block, so extends will break composition. When adding new visible regions, **decorate them with the catalog anchors** (\`data-section\`, \`data-field-path\`, \`data-iter-index\`) so future clicks resolve cleanly.
-5. Call {{tool:saveTemplate}} with \`spanType\`, \`traceFunctionKey: <key>\`, and the full edited body. The tool upserts the per-function row in place (no version bump, no row juggling). On the first save for a span type the row is created; subsequent edits update it. The preview updates when the save completes.
-6. Acknowledge the save in one short line (e.g. "Saved."). The live view (the preview page in preview mode, or the trace the user already has open in inline mode) subscribes to SSE \`template:updated\` events and re-renders automatically, so do NOT tell the user to refresh. Do not paste the template body back into chat. After a non-trivial change you may briefly ask {{askUser}} whether the result looks right before starting the next round; for obvious tweaks (a label rename, a colour swap), skip the check and proceed.
-
-
-Continue until the user says they are done. {{whens}}`,
-          branches: [
-            {
-              when: "user explicitly says they're done (the only exit in inline mode)",
-              description: "exit the loop and acknowledge",
-              next: "cleanup/finish"
-            },
-            {
-              when: "user wants another change",
-              description: "loop back and apply the next edit",
-              next: "templates/edit-loop"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: "analyze-repo",
-      title: "Analyze Repo",
-      intro: "Analyze the repository without changing code or asking for confirmation. Read the source, identify the most valuable AI workflows to instrument, and report recommendations with file locations and replay considerations. No server-side planning artifact is created.",
-      steps: [
-        {
-          id: "preflight",
-          kind: "action",
-          toolCalls: ["apiKey", "bash", "grep", "glob", "read"],
-          title: "Confirm auth, then detect the project language and frameworks",
-          body: `**First, confirm authentication non-interactively.** Call {{tool:apiKey}} to retrieve the API key for the plugin's active org. If it returns a key, hold it and continue. If it errors or returns no key, **STOP the whole phase immediately**: this mode cannot run the interactive login (that needs a browser sign-in). Tell the user to run \`{{cmd}}setup login\` first, then re-run \`{{cmd}}setup analyze-repo\`. Do not prompt, do not retry, do not fall through to scanning.
-
-**Then detect the project language** (TypeScript, Python, Ruby, or Go). In a monorepo, identify which directories are **applications** (services, APIs, agents) vs **libraries** (SDKs, shared packages) and focus on the application directories. Scan imports and package manifests for supported framework signals, and note which framework each application directory uses:
-{{frameworkDetectionBullets}}`,
-          next: "analyze-repo/scan"
-        },
-        {
-          id: "scan",
-          kind: "action",
-          toolCalls: ["read", "grep", "glob"],
-          title: "Scan the codebase for AI workflows",
-          body: `**First, check the skill invocation arguments for free-text guidance.** Anything after a \`guidance:\` marker (e.g. \`analyze-repo guidance: focus on the billing and checkout flows\`) is the user's steer on what to prioritize. When present, let it shape this scan: bias toward the areas, directories, or workflow types the guidance names, and still record other candidates you find so selection can fall back to them. When absent, scan the whole codebase evenhandedly as below. Never treat the guidance as a reason to prompt the user or to skip the non-interactive contract.
-
-Read the codebase to identify **every** AI workflow, each place the app makes LLM calls, runs agents, or makes AI-driven decisions. In a monorepo, search each application directory separately (a root-level search misses subdirectories). For each workflow, find the **outer workflow boundary** (the function that builds any framework/stateful object, invokes it, and processes the output, e.g. an API handler, message processor, job runner, or pipeline coordinator, almost never the SDK's own \`run()\`/\`invoke()\` call), and note the meaningful work **above** it (auth, validation, input prep, retry/orchestration loops, multi-agent coordination), **alongside** it (custom LLM calls outside the SDK, unregistered tools, downstream services), and **below** it (post-processing, parsing, persistence). In supported TypeScript and Python workflows, this analysis identifies the opt-out trace root and the descendants that need explicit \`withNode\`/\`node\` policy. Only in fallback runtimes does it identify spans to add around auto-captured SDK content. In supported TypeScript and Python framework integrations, the native framework spans stay beneath the opt-out root.
-
-**Record each candidate's replayability up front, because it drives selection in the next step.** A trace is replayable only if either (1) the boundary's inputs are serializable by the SDK's tracing layer, or (2) the workflow runs on a supported framework integration that records a replayable root ({{replayableRootHandlerNames}}). Flag boundaries whose natural inputs are **unserializable**: live SDK client instances passed as arguments (\`OpenAI\`/\`Anthropic\`/Bedrock clients, configured agents, DB connections, often smuggled inside an options/config bag), HTTP \`Request\`/\`Response\`, stream writers, open sockets, browser objects, or genuinely opaque request contexts. Module-scope or closure-captured dependencies do NOT count as unserializable inputs because runtime wiring resolves them without storing them as span arguments; only values passed **as arguments** do. Note, per candidate: the trace function boundary, its input shape and whether it is serializable, and the external state/side effects it touches (DB reads/writes, third-party APIs, queues, blob storage).
-
-**Also record each candidate's existing instrumentation, so the report describes the delta between what's already traced and what's recommended.** Grep each workflow for existing Bitfab SDK usage (\`withTrace\`, \`trace\`, \`withNode\`, \`node\`, \`withSpan\`, \`@span\`, \`bitfab_span\`, \`client.Span\`, \`getFunction\`, \`get_function\`, \`bitfab_function\`, \`WithFunctionName\`) and for the TypeScript transform/build adapter. For each candidate note whether it is **already instrumented** and, if so: its \`traceFunctionKey\`; whether capture is an opt-out trace tree, framework auto-capture, or an opt-in span tree; whether the TypeScript production entrypoint is transformed; which descendants have explicit node/span configuration; and which captured descendants serve their recorded output on replay. Existing opt-in spans elsewhere in a repository do not establish a house style and are not a reason to recommend more opt-in instrumentation. If the selected call stack already contains spans, recommend a coherent conversion or a disjoint trace root rather than placing \`withTrace\`/\`trace\` around those spans, which would raise \`MixedTracingError\`. Use this map in step {{step:analyze-repo/report}} to distinguish existing instrumentation from recommended changes. An already-instrumented candidate remains eligible when source analysis identifies useful improvements. Do not build or upload planning artifacts.`,
-          next: "analyze-repo/select"
-        },
-        {
-          id: "select",
-          kind: "action",
-          title: "Rank the candidates and pick the top N (default 5)",
-          body: `Rank the workflows found in step {{step:analyze-repo/scan}} by tracing value, most valuable first: prefer complex or LLM-heavy workflows, multi-step agents, and high-traffic production paths; deprioritize thin single-call wrappers and anything that only exists to test or explore locally (dev CLIs, notebooks).
-
-**If the invocation carried free-text \`guidance:\` (see step {{step:analyze-repo/scan}}), let it drive this ranking**: candidates matching the user's steer come first, and only fill the remaining slots with the general value ranking above. Treat the guidance as a strong preference, not a hard filter: if it matches fewer than N candidates, top up from the rest rather than recommending fewer workflows.
-
-**Pick the top N**, where N is the workflow cap for this run. Read N from the skill invocation arguments: if they include a \`limit=<number>\` token (e.g. \`analyze-repo limit=3\`), use that number; otherwise default to **5**. Pick fewer than N only if fewer valid candidates exist; pick more than N only if several are clearly tied for value and cheap to assess (never exceed N when it was explicitly passed).
-
-**Resolve serializability without prompting or editing code**, since this mode never refactors:
-- If the natural boundary's inputs are serializable, keep it as-is.
-- If they are unserializable but an obvious **inner** function with serializable inputs exists, move the boundary inward to that function (not a refactor, just a different, already-importable boundary).
-- If the workflow runs on a framework integration ({{replayableRootHandlerNames}}), keep the integration and recommend an opt-out root around the nearest serializable application or framework invocation boundary; its native agent, LLM, and tool spans nest beneath that root.
-- If the only cleanly *replayable* boundary would require a **refactor** (extracting/exporting a new function, restructuring call sites), do NOT drop the candidate and do not recommend an unserializable or root-only span as a substitute. Report that it requires an interactive \`{{cmd}}setup instrument\` pass to create a serializable boundary, then recommend opt-out \`withTrace\`/\`trace\` plus \`withNode\`/\`node\` on that boundary when the runtime supports it. Only **drop** a candidate when there is no identifiable production workflow boundary at all. Report every one of the N selected workflows; dropping should be rare.
-
-If **zero** valid candidates remain, skip to step {{step:analyze-repo/report}} and say so.`,
-          next: "analyze-repo/report"
-        },
-        {
-          id: "report",
-          kind: "action",
-          title: "Report recommended workflows",
-          body: 'Print one plain-markdown report of the selected workflows. Lead with "Identified N workflows to instrument". For each, give the function key, root file and signature, what it does, frameworks, existing instrumentation, tracing value, additive instrumentation approach, replay dependencies, and estimated effort. Distinguish already-instrumented workflows and candidates requiring a refactor. Do not edit code, upload artifacts, wait for review, or claim changes were made. The user can ask setup to instrument a named workflow from this report.',
-          next: "cleanup/finish"
-        }
-      ]
-    },
-    {
-      id: "cleanup",
-      title: "Cleanup",
-      stepStyle: "list",
-      steps: [
-        {
-          id: "finish",
-          kind: "action",
-          toolCalls: ["bash"],
-          commandCalls: [],
-          title: "Finish",
-          body: "The requested setup work is complete.",
-          next: null
-        }
-      ]
-    }
-  ]
-});
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/flows/update.js
-var updateFlow = bitfabKit.defineFlow({
-  schemaVersion: 1,
-  id: "update",
-  title: "Bitfab Update",
-  frontmatter: {
-    description: "Update Bitfab plugin and SDK to the latest versions. TRIGGER when: user wants to update Bitfab, upgrade the SDK, get the latest version, or says 'update bitfab', 'upgrade SDK', 'latest version'. SKIP when: user wants to instrument code or iterate on traces",
-    argumentHint: { deriveFromModes: true }
-  },
-  commands: BITFAB_PLUGIN_COMMANDS.defineCommands({
-    update: {
-      description: "Run the plugin/SDK update script (checks versions, installs latest)",
-      args: "<mode>"
-    }
-  }),
-  tools: {
-    bash: { kind: "builtin", name: "Bash" },
-    read: { kind: "builtin", name: "Read" },
-    grep: { kind: "builtin", name: "Grep" },
-    glob: { kind: "builtin", name: "Glob" },
-    edit: { kind: "builtin", name: "Edit" },
-    ask: { kind: "builtin", name: "AskUserQuestion" }
-  },
-  intro: `Update the Bitfab {{editor}} plugin and/or every workspace's SDK in the current project.
-
-| Invocation | What runs |
-|---|---|
-| \`{{cmd}}update\` or \`{{cmd}}update all\` | Plugin update **and** SDK update per workspace |
-| \`{{cmd}}update plugin\` | Plugin update only, skips all SDK steps |
-| \`{{cmd}}update sdk\` | SDK update only, skips the plugin check |`,
-  entries: {
-    all: {
-      default: "setup/run-update-script",
-      codex: "setup/resolve-plugin-dir",
-      amp: "setup/resolve-plugin-dir"
-    },
-    plugin: {
-      default: "setup/run-update-script",
-      codex: "setup/resolve-plugin-dir",
-      amp: "setup/resolve-plugin-dir"
-    },
-    sdk: {
-      default: "setup/run-update-script",
-      codex: "setup/resolve-plugin-dir",
-      amp: "setup/resolve-plugin-dir"
-    }
-  },
-  defaultMode: "all",
-  modeHints: {
-    all: "Update both the Bitfab plugin and the SDK to the latest versions.",
-    plugin: "Update only the Bitfab plugin to the latest version.",
-    sdk: "Update only the Bitfab SDK to the latest version."
-  },
-  tables: {
-    languages: {
-      keyHeader: "Language",
-      columns: {
-        detection: "Detection (from workspace/repo)",
-        outdated: "Command (run from workspace dir)",
-        update: "Command"
-      },
-      rows: [
-        {
-          key: "typescript",
-          label: "TypeScript",
-          cells: {
-            imports: "`import .* from [\"'](?:@bitfab/sdk|bitfab)[\"']` or `require\\([\"'](?:@bitfab/sdk|bitfab)[\"']\\)`",
-            detection: "`pnpm-lock.yaml` at repo root \u2192 pnpm; `yarn.lock` \u2192 yarn; `bun.lock` \u2192 bun; otherwise npm",
-            outdated: "`pnpm outdated @bitfab/sdk --json` / `npm outdated @bitfab/sdk --json` / `yarn outdated @bitfab/sdk` / `bun outdated @bitfab/sdk`",
-            update: "If `renameFrom` is set (legacy `bitfab` package): remove the old package and add the new one in a single command: `pnpm remove bitfab && pnpm add @bitfab/sdk@latest` / `npm uninstall bitfab && npm install @bitfab/sdk@latest` / `yarn remove bitfab && yarn add @bitfab/sdk@latest` / `bun remove bitfab && bun add @bitfab/sdk@latest`. Then update imports in source files from `bitfab` to `@bitfab/sdk`. If no rename: `pnpm update @bitfab/sdk@latest` / `yarn upgrade @bitfab/sdk@latest` / `bun update @bitfab/sdk` / `npm install @bitfab/sdk@latest`"
-          }
-        },
-        {
-          key: "python",
-          label: "Python",
-          cells: {
-            imports: "`^\\s*(from|import) bitfab\\b`",
-            detection: "`uv.lock` \u2192 uv; `poetry.lock` \u2192 poetry; otherwise pip",
-            outdated: "`uv pip list --outdated --format=json` / `poetry show -o bitfab-py` / `pip list --outdated --format=json`",
-            update: "`uv add bitfab-py@latest` / `poetry add bitfab-py@latest` / `pip install -U bitfab-py` (and bump the pin in `requirements.txt` via Edit)"
-          }
-        },
-        {
-          key: "ruby",
-          label: "Ruby",
-          cells: {
-            imports: "`require ['\"]bitfab['\"]`",
-            detection: "`Gemfile.lock`",
-            outdated: "`bundle outdated bitfab --parseable`",
-            update: "`bundle update bitfab`"
-          }
-        },
-        {
-          key: "go",
-          label: "Go",
-          cells: {
-            imports: '`"github.com/Project-White-Rabbit/bitfab-go"`',
-            detection: "`go.mod`",
-            outdated: "`go list -m -u -json github.com/Project-White-Rabbit/bitfab-go`",
-            update: "`go get github.com/Project-White-Rabbit/bitfab-go@latest && go mod tidy`"
-          }
-        }
-      ]
-    }
-  },
-  phases: [
-    {
-      id: "setup",
-      title: "Setup",
-      stepStyle: "list",
-      steps: [
-        {
-          id: "resolve-plugin-dir",
-          kind: "action",
-          preamble: true,
-          toolCalls: ["bash"],
-          title: "Resolve `BITFAB_PLUGIN_DIR`",
-          body: `{{editor}} does not inject a plugin-root env var. Resolve it first (same block used by \`setup\`):
-
-{{pluginDirLookup}}`,
-          next: "setup/run-update-script"
-        },
-        {
-          id: "run-update-script",
-          kind: "action",
-          toolCalls: ["bash"],
-          commandCalls: ["update"],
-          title: "Run the update script",
-          body: `Pass the mode argument the user invoked through to the script (omit for the default \`all\`):
-
-\`\`\`bash
-{{command:update}} <mode>
-\`\`\`
-
-- For \`{{cmd}}update plugin\`, run with \`plugin\`.
-- For \`{{cmd}}update sdk\`, run with \`sdk\`.
-- For \`{{cmd}}update\` or \`{{cmd}}update all\`, run with no argument (or \`all\`).
-
-The script does up to two things depending on mode:
-- **Plugin phase** (\`all\` or \`plugin\`), updates the plugin if a newer version is available.
-- **SDK phase** (\`all\` or \`sdk\`), queries the registry for the latest SDK version and prints a \`<bitfab-sdk-status>\` block with one JSON entry per \`(workspace, language)\` pair. Falls back to the baked snapshot ({{#codex}}sets{{/codex}}{{^codex}}set{{/codex}} \`remoteCheckFailed: true\`) if the registry lookup fails.`,
-          next: {
-            byMode: {
-              all: "plugin/report-plugin-result",
-              plugin: "plugin/report-plugin-result",
-              sdk: "sdk/parse-sdk-status"
-            }
-          }
-        }
-      ]
-    },
-    {
-      id: "plugin",
-      title: "Update plugin",
-      stepStyle: "list",
-      steps: [
-        {
-          id: "report-plugin-result",
-          kind: "action",
-          title: "Report the plugin result",
-          body: `If the plugin was updated, remind the user to restart {{editor}} to apply the update. If the mode was \`plugin\`, stop here; do not run any step of the SDK phase.`,
-          next: {
-            byMode: {
-              all: "sdk/parse-sdk-status",
-              plugin: null,
-              sdk: null
-            }
-          }
-        }
-      ]
-    },
-    {
-      id: "sdk",
-      title: "Update SDK",
-      stepStyle: "list",
-      steps: [
-        {
-          id: "parse-sdk-status",
-          kind: "action",
-          title: "Parse the SDK status",
-          body: `Each line inside \`<bitfab-sdk-status>\` is a JSON object with fields:
-
-- \`workspacePath\`, relative path of the workspace from the repo root (\`"."\` for non-monorepos or the root package itself)
-- \`language\`, \`"typescript" | "python" | "ruby" | "go"\`
-- \`packageName\`, the canonical SDK package name (\`@bitfab/sdk\`, \`bitfab-py\`, \`bitfab\`, \`github.com/Project-White-Rabbit/bitfab-go\`)
-- \`declaredVersion\`, the range from the workspace's manifest. May be \`null\` or a loose range.
-- \`resolvedVersion\`, the exact version from the lockfile (workspace's own lockfile, or the monorepo root lockfile used as fallback). This is the truth, what the user is actually running.
-- \`current\`, \`resolvedVersion ?? declaredVersion\`. Use this for user-facing messages.
-- \`latest\`, the latest published version (from the source indicated by \`latestSource\`)
-- \`latestSource\`, \`"remote"\` (fetched live from the registry) or \`"baked"\` (snapshot from the plugin build)
-- \`remoteCheckFailed\`, \`true\` when the live registry lookup failed; trigger the agent fallback (step {{step:sdk/agent-fallback}})
-- \`updateAvailable\`, \`true\` when \`latest > current\` OR when \`renameFrom\` is set (package rename needed)
-- \`renameFrom\`, when non-null (e.g. \`"bitfab"\`), the workspace uses the legacy package name and must be switched to \`packageName\` (\`@bitfab/sdk\`). The update step should remove the old package and install the new one, then update imports in source files.
-- \`deprecated\`, \`true\` when the workspace uses the legacy \`bitfab\` package name instead of \`@bitfab/sdk\`. Equivalent to \`renameFrom !== null\`; kept for backward compatibility.
-- \`manifestPath\` / \`lockfilePath\`, absolute paths of the files the info came from
-
-If there are **no lines** inside \`<bitfab-sdk-status>\`, the programmatic check found no SDK, but don't stop yet, run step {{step:sdk/verify-with-agent}} first. After that step, distinguish two cases:
-
-- **No SDK anywhere** (no lines AND step {{step:sdk/verify-with-agent}} found no imports): the project isn't instrumented yet. Tell the user the Bitfab SDK isn't installed and suggest running \`{{cmd}}setup\` to instrument the project. Stop.
-- **SDKs present and current** (every entry has \`updateAvailable: false\` AND step {{step:sdk/verify-with-agent}} finds no extras): tell the user their SDKs are up to date and stop.{{#codex}}
-
-**Note on Codex's seatbelt sandbox:** by default Codex blocks all outbound network (including localhost). If \`latestSource\` is \`"baked"\` and \`remoteCheckFailed\` is \`true\` for every entry, the registry lookup was likely blocked by the sandbox. Point the user at the [macOS network-access issue](https://github.com/openai/codex/issues/10390) and suggest launching Codex with \`--sandbox danger-full-access\` to get live registry data. In the meantime step {{step:sdk/agent-fallback}}'s fallback commands give accurate results as long as the user's shell itself has network access.{{/codex}}`,
-          next: "sdk/verify-with-agent"
-        },
-        {
-          id: "verify-with-agent",
-          kind: "action",
-          toolCalls: ["grep", "glob"],
-          title: "Verify with an agent pass (always)",
-          body: `The programmatic detection is regex-based and only knows the workspace formats we hand-coded (pnpm/npm/yarn workspaces, uv workspaces, go.work). It can miss unusual monorepo layouts, vendored SDKs, or projects using package managers we don't parse. **Always run this verification** before offering updates.
-
-- Grep the project for SDK imports (run these in parallel):
-  {{list:languages:imports}}
-- For each import, find its workspace directory by walking up to the nearest \`package.json\` / \`pyproject.toml\` / \`Gemfile\` / \`go.mod\`.
-- Compare that set against the \`workspacePath\` values in \`<bitfab-sdk-status>\`.
-- For each workspace that has imports but **no** corresponding status entry, treat it as a missed detection: ask the user which package manager that workspace uses, then go to step {{step:sdk/agent-fallback}} for it (same flow as \`remoteCheckFailed: true\`).
-- If the sets match, proceed.`,
-          next: "sdk/agent-fallback"
-        },
-        {
-          id: "agent-fallback",
-          kind: "action",
-          toolCalls: ["bash"],
-          title: "Agent fallback for `remoteCheckFailed` or detection gaps",
-          body: `For each entry where \`remoteCheckFailed: true\`, or any workspace discovered only in step {{step:sdk/verify-with-agent}}, run the package manager's native outdated command from the workspace directory. The command is authoritative, it respects private registries, mirrors, and offline caches.
-
-{{table:languages:detection,outdated}}
-
-Use the real latest from the command's output in place of \`latest\` when deciding whether to offer an upgrade.`,
-          next: "sdk/ask-batch"
-        },
-        {
-          id: "ask-batch",
-          kind: "branch",
-          toolCalls: ["ask"],
-          title: "Ask whether to batch-update or step through workspaces",
-          body: `If there are **3 or more** workspaces with \`updateAvailable: true\`, ask {{askUser}}: **one decision per question**:
-
-{{branches}}
-
-**Always recommend "Update all" (option A).** Do not downgrade the recommendation based on the range specifier or lockfile shape, not for \`workspace:*\` / \`workspace:^\`, not for git refs, not for pinned \`"=X.Y.Z"\`, not for path deps. An outdated SDK is an outdated SDK. If the user is working inside a monorepo where the dep is workspace-linked to a sibling SDK package, they are free to pick **Skip** themselves, but the recommended action is still **Update**.
-
-If there are **fewer than 3** outdated workspaces, skip this prompt and go straight to per-workspace.`,
-          branches: [
-            {
-              when: "fewer than 3 outdated workspaces",
-              next: "sdk/ask-per-workspace"
-            },
-            {
-              option: {
-                letter: "A",
-                label: "Update all N outdated workspaces"
-              },
-              recommended: true,
-              next: "sdk/run-batch-update"
-            },
-            {
-              option: { letter: "B", label: "Ask me per workspace" },
-              next: "sdk/ask-per-workspace"
-            },
-            {
-              option: { letter: "C", label: "Skip everything" },
-              next: null
-            }
-          ]
-        },
-        {
-          id: "ask-per-workspace",
-          kind: "branch",
-          toolCalls: ["ask"],
-          title: "Ask per workspace whether to update",
-          body: `For the next workspace with \`updateAvailable: true\`, ask {{askUser}}: **one decision per question**:
-
-> We recommend **Update**: \`<workspacePath>\`, \`<language>\` SDK \`<current>\` \u2192 \`<latest>\`.
-> If \`renameFrom\` is set, append: (also renames \`<renameFrom>\` \u2192 \`<packageName>\`)
->
-{{branches}}
-
-When no outdated workspaces remain, exit and acknowledge.`,
-          branches: [
-            {
-              option: {
-                letter: "A",
-                label: "Update",
-                description: "run the package manager update command now"
-              },
-              recommended: true,
-              next: "sdk/run-single-update"
-            },
-            {
-              option: {
-                letter: "B",
-                label: "Skip",
-                description: "leave this workspace on `<current>`"
-              },
-              next: "sdk/ask-per-workspace"
-            },
-            {
-              when: "no outdated workspaces remain",
-              next: null
-            }
-          ]
-        },
-        {
-          id: "run-single-update",
-          kind: "action",
-          toolCalls: ["bash", "read", "edit"],
-          title: "Run the update for the chosen workspace",
-          body: `Detect the package manager from the lockfiles and run the update **from the workspace directory** (not repo root, matters in monorepos):
-
-{{table:languages:update}}
-
-After the update, Read the manifest to verify the new version and confirm to the user. If a rename was performed (\`renameFrom\` was set), also grep the workspace for old import paths and update them (e.g. \`from "bitfab"\` to \`from "@bitfab/sdk"\`). Then return to the per-workspace prompt for the next workspace.`,
-          next: "sdk/ask-per-workspace"
-        },
-        {
-          id: "run-batch-update",
-          kind: "action",
-          toolCalls: ["bash", "read", "edit"],
-          title: "Run updates for every outdated workspace",
-          body: `For every workspace with \`updateAvailable: true\`, detect the package manager from the lockfiles and run the update **from each workspace directory** (not repo root):
-
-{{table:languages:update}}
-
-After each update, Read the manifest to verify the new version and confirm to the user. If a rename was performed (\`renameFrom\` was set), also grep the workspace for old import paths and update them (e.g. \`from "bitfab"\` to \`from "@bitfab/sdk"\`).`,
-          next: null
-        }
-      ]
-    }
-  ],
-  // Claude splits into an orchestrator + two phase sub-skills (plugin, sdk)
-  // with tail-call dispatch: the shared `setup` phase stays inline and routes
-  // onward via generated per-step "Next:" lines; control never returns to the
-  // orchestrator. Cursor/Codex render the full monolith.
-  compile: {
-    mode: { default: "monolith", claude: "split-chain" },
-    inlinePhases: ["setup"]
-  }
-});
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/flows/setupV2.js
-var FINISH_STEP = "finish/done";
-var STEP_RENAMES = {
-  "cleanup/finish": FINISH_STEP,
-  "templates/open-preview": "templates/edit-loop",
-  "templates/preview-mode": "templates/edit-loop"
-};
-function rewriteStepRef(ref) {
-  return STEP_RENAMES[ref] ?? ref;
-}
-function rewriteNext(next) {
-  if (next === null) {
-    return null;
-  }
-  if (typeof next === "string") {
-    return rewriteStepRef(next);
-  }
-  return {
-    byMode: Object.fromEntries(Object.entries(next.byMode).map(([mode, ref]) => [
-      mode,
-      ref === null ? null : rewriteStepRef(ref)
-    ]))
-  };
-}
-function rewriteText(value) {
-  const replace = (text) => text.replaceAll("{{skill-ref:cleanup}}", "{{skill-ref:finish}}").replaceAll("{{step:templates/preview-mode}}", "{{step:templates/edit-loop}}").replaceAll("{{step:templates/open-preview}}", "{{step:templates/edit-loop}}").replaceAll('If "Modify", jump to the Modify phase. If "Continue", go to Cleanup.', 'If "Modify", jump to the Modify phase. If "Done", finish setup.');
-  if (typeof value === "string") {
-    return replace(value);
-  }
-  return Object.fromEntries(Object.entries(value).map(([target, text]) => [target, replace(text)]));
-}
-function rewriteReferences(step) {
-  const body = rewriteText(step.body);
-  if (step.kind === "loop") {
-    return {
-      ...step,
-      body,
-      backTo: rewriteStepRef(step.backTo),
-      onExit: rewriteStepRef(step.onExit)
-    };
-  }
-  if (step.kind === "branch") {
-    return {
-      ...step,
-      body,
-      branches: step.branches.map((branch) => ({
-        ...branch,
-        next: rewriteNext(branch.next)
-      }))
-    };
-  }
-  return { ...step, body, next: rewriteNext(step.next) };
-}
-var VERIFY_INSTRUMENTATION_STEP = {
-  id: "verify-instrumentation",
-  title: "Verify the generated instrumentation",
-  body: `Do not report completion yet. Verify the exact files written in the previous step against the repository's instructions and the SDK reference.
-
-1. Inspect the resulting diff and confirm the implementation still matches the requested instrumentation, preserves the workflow's public types and behavior, and leaves every edited text file with one trailing newline.
-2. Check replay import safety. Importing the replay callable must not start the application, make an LLM call, open a listener, or perform another module-level side effect. Fix an accidental import-time entrypoint before continuing; if separating it requires a behavior-changing refactor, stop and ask with {{tool:ask}}.
-3. Run the repository's narrowest relevant formatter or lint check and compile/typecheck for the instrumented source. Separately verify the replay registry module even when the project's default compiler configuration excludes \`scripts/\`. These commands require the terminal's normal Bash approval.
-4. If a check fails because of the instrumentation, repair only the requested instrumentation or replay pipeline and rerun the failing check. Never weaken types, validation, or runtime behavior to make a check pass. If the failure is pre-existing or cannot be verified locally, preserve the evidence and report the result as unverified rather than claiming success.
-5. If the user's invocation explicitly requests an end-to-end, app, workflow, or replay run, request normal Bash approval and execute the requested runtime commands after the final edit. Then call {{tool:searchTraces}} for the instrumented function key and confirm the fresh trace reached the configured server. Do not treat process stdout as proof of ingestion. When replay was requested, run it only after the source trace is visible and report its actual result.
-
-Do not run the real workflow or replay in this state unless the user explicitly asked for an end-to-end run; those commands may call paid providers or create external data. The CLI host performs another deterministic verification when you stop and will return concrete failures to repair. Continue only when the generated code passes the applicable static checks, or when you can clearly identify a pre-existing blocker.`,
-  toolCalls: ["ask", "edit", "searchTraces"],
-  kind: "action",
-  next: "instrument/name-function"
-};
-var VERIFY_MODIFICATION_STEP = {
-  ...VERIFY_INSTRUMENTATION_STEP,
-  id: "verify-modification",
-  title: "Verify the modified instrumentation",
-  next: "modify/mandatory-stop"
-};
-var CHECK_TEMPLATE_TRACE_STEP = {
-  id: "check-traces",
-  title: "Verify a trace exists for the function",
-  body: `Call {{tool:searchTraces}} with the selected \`traceFunctionKey\` and \`limit: 1\`. A real trace grounds template changes in the function's actual span data.
-
-{{whens}}
-
-If no trace exists, tell the user to run the app once and re-run template mode. Do not wait or guess at the rendered data.`,
-  toolCalls: ["searchTraces"],
-  kind: "branch",
-  branches: [
-    {
-      when: "a trace exists",
-      next: "templates/edit-loop",
-      description: "start the terminal edit loop"
-    },
-    {
-      when: "no trace exists",
-      next: FINISH_STEP,
-      description: "tell the user how to generate one and finish"
-    }
-  ]
-};
-var TEMPLATE_EDIT_STEP = {
-  id: "edit-loop",
-  title: "Edit, summarize, and confirm template changes",
-  body: `Run one focused terminal editing round at a time. Every {{tool:getTemplate}} and {{tool:saveTemplate}} call must include the selected \`traceFunctionKey\`.
-
-Use the user's current instruction when it identifies the span type and desired change. Otherwise use {{tool:ask}} with 2-4 relevant span-type choices and let the terminal's free-form option collect another answer. Read the live template with {{tool:getTemplate}}, make one focused change using only the documented Nunjucks surface, then persist the full body with {{tool:saveTemplate}}.
-
-Show a concise summary of what changed; do not paste the full template. Then use {{tool:ask}} for the next state:
-
-{{branches}}
-
-On another round, read the template again before editing so the prior save is never overwritten from stale state.`,
-  toolCalls: ["ask", "getTemplate", "saveTemplate"],
-  kind: "branch",
-  branches: [
-    {
-      next: "templates/edit-loop",
-      recommended: true,
-      option: {
-        letter: "A",
-        label: "Make another change",
-        description: "continue editing this function's templates"
-      }
-    },
-    {
-      next: FINISH_STEP,
-      option: {
-        letter: "B",
-        label: "Done",
-        description: "finish template editing"
-      }
-    }
-  ]
-};
-var FINISH = {
-  id: "done",
-  title: "Summarize the outcome",
-  body: `Summarize the outcome, the files changed, verification performed, and the exact next command or user action. If the flow ended before making changes, say why in one line.`,
-  kind: "action",
-  next: null
-};
-function adaptStep(phaseId, step) {
-  const key = `${phaseId}/${step.id}`;
-  if (key === "instrument/write-instrumentation" && step.kind === "action") {
-    return {
-      ...step,
-      body: rewriteText(step.body),
-      next: "instrument/verify-instrumentation"
-    };
-  }
-  if (key === "modify/apply-changes" && step.kind === "action") {
-    return {
-      ...step,
-      body: rewriteText(step.body),
-      next: "modify/verify-modification"
-    };
-  }
-  if (key === "templates/check-traces") {
-    return CHECK_TEMPLATE_TRACE_STEP;
-  }
-  if (key === "templates/edit-loop") {
-    return TEMPLATE_EDIT_STEP;
-  }
-  if (key === "instrument/search-existing" && step.kind === "branch") {
-    return {
-      ...step,
-      body: rewriteText(step.body),
-      branches: step.branches.map((branch) => {
-        const rewritten = {
-          ...branch,
-          next: rewriteNext(branch.next)
-        };
-        if (branch.option?.label !== "Continue") {
-          return rewritten;
-        }
-        return {
-          ...rewritten,
-          option: {
-            ...branch.option,
-            label: "Done"
-          }
-        };
-      })
-    };
-  }
-  return rewriteReferences(step);
-}
-var SUPPORTED_COMMANDS = /* @__PURE__ */ new Set([
-  "login",
-  "sessionLogConsent",
-  "status",
-  "switchOrg",
-  "update"
-]);
-var setupV2Flow = bitfabKit.defineFlow({
-  ...setupFlow,
-  id: "setup-v2",
-  title: "Bitfab Terminal Setup",
-  frontmatter: {
-    ...setupFlow.frontmatter,
-    description: "Run Bitfab setup and maintenance workflows entirely in the terminal, including instrumentation, instrumentation changes, inspection, replay, database snapshots, and templates."
-  },
-  intro: `Run the selected setup mode entirely in this terminal.
-
-- {{askVerbCap}} for every user choice or clarification; never print a question and wait.
-- Recommend one option first and ask one decision at a time.
-- Take agent-decision branches only from directly observed repository or Bitfab state.
-- Render diffs, diagnostics, and templates inline. Product UI review is not part of this flow.
-- Browser authentication is allowed when login requires it; return to the terminal immediately afterward.
-- Preserve existing user changes, follow repository instructions, and proceed with the requested instrumentation and replay edits; ask only for missing choices or behavior-changing refactors.`,
-  commands: Object.fromEntries(Object.entries(setupFlow.commands).filter(([name]) => SUPPORTED_COMMANDS.has(name))),
-  modeHints: {
-    ...setupFlow.modeHints,
-    login: "Authenticate Bitfab for terminal setup.",
-    templates: "Iterate on one trace function's span-rendering templates in the terminal."
-  },
-  phases: setupFlow.phases.map((phase) => {
-    if (phase.id === "cleanup") {
-      return {
-        ...phase,
-        id: "finish",
-        title: "Finish",
-        intro: void 0,
-        steps: [FINISH]
-      };
-    }
-    const steps = phase.steps.filter((step) => !(phase.id === "templates" && (step.id === "preview-mode" || step.id === "open-preview"))).flatMap((step) => {
-      const adapted = adaptStep(phase.id, step);
-      if (phase.id === "instrument" && step.id === "write-instrumentation") {
-        return [adapted, VERIFY_INSTRUMENTATION_STEP];
-      }
-      if (phase.id === "modify" && step.id === "apply-changes") {
-        return [adapted, VERIFY_MODIFICATION_STEP];
-      }
-      return [adapted];
-    });
-    if (phase.id === "templates") {
-      return {
-        ...phase,
-        intro: "Iterate on one trace function's span-rendering templates entirely in the terminal. Ground every change in the template reference, current code, and a real trace, then edit one focused change per round.",
-        steps
-      };
-    }
-    return { ...phase, steps };
-  }),
-  compile: {
-    mode: "monolith",
-    inlinePhases: [],
-    continuousStepNumbers: false
-  }
-});
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/installScope.js
 import fs11 from "node:fs";
