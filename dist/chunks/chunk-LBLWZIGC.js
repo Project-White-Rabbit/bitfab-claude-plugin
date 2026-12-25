@@ -9566,6 +9566,12 @@ function getServiceUrl() {
   if (project && typeof project.serviceUrl === "string") {
     return project.serviceUrl;
   }
+  return getMainServiceUrl();
+}
+function getMainServiceUrl() {
+  if (process.env.BITFAB_SERVICE_URL) {
+    return process.env.BITFAB_SERVICE_URL;
+  }
   const config2 = getConfigData();
   return typeof config2.serviceUrl === "string" ? config2.serviceUrl : DEFAULT_SERVICE_URL;
 }
@@ -9576,6 +9582,12 @@ function getApiKey() {
   const projectCreds = getProjectCredentialsData();
   if (projectCreds !== null) {
     return typeof projectCreds.apiKey === "string" ? projectCreds.apiKey : null;
+  }
+  return getMainApiKey();
+}
+function getMainApiKey() {
+  if (process.env.BITFAB_API_KEY) {
+    return process.env.BITFAB_API_KEY;
   }
   const creds = getCredentialsData();
   return typeof creds.apiKey === "string" ? creds.apiKey : null;
