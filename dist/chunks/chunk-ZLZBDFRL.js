@@ -43450,6 +43450,56 @@ var DEPRECATED_TOOL_CONTRACTS = [
 ];
 var TOOL_NAMES = ALL_TOOL_CONTRACTS.map((contract) => contract.name).sort();
 
+// _target/node_modules/.pnpm/bitfab-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-lib/node_modules/bitfab-lib/dist/setupDocs.js
+var SETUP_DOCS_URL = "https://docs.bitfab.ai/setup.md";
+
+// _target/node_modules/.pnpm/bitfab-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-lib/node_modules/bitfab-lib/dist/mcpInstructions.js
+var REPLAY_SESSION_ID_LINE = "- Start every replay command with `AGENT_SESSION_ID=<agent_session_id> `, the id in this session's context, so its experiment is tied to this chat.\n";
+function buildMcpInstructions({ updateHint, replaysNeedSessionIdFromContext = false } = {}) {
+  const updateLine = updateHint === void 0 ? "" : ` Use \`${updateHint}\` to update the plugin or SDK.`;
+  return `Bitfab records traces of AI agent runs and helps the user improve the code that produced them.
+There is no special command for this work: use these tools and the SDK's commands.
+
+Running the agent against the current code:
+- The SDK's scenario runner, \`bitfab-run-scenarios\`, runs traces and scenarios on the current code. Older SDKs call it \`bitfab-replay\`.
+- It needs a replay registry (\`scripts/replayRegistry.*\`, \`scripts/replay_registry.*\`, or \`cmd/registry/main.go\`); if missing, write one: ${SETUP_DOCS_URL}
+- Run it from the project directory: \`pnpm exec bitfab-run-scenarios --registry <registry-path> <trace-function-key> --dataset-id <dataset-id>\`, with \`uv run\` or \`poetry run\` (Python) or \`bundle exec\` (Ruby) in place of \`pnpm exec\`. Go: \`go run ./cmd/registry <trace-function-key> ...\`.
+- Every replay needs \`--code-change\`: \`working-tree\`, \`last-branch\`, \`default-branch\`, \`ref\` with \`--code-change-base <branch|sha>\`, \`skip\`, or \`manual\` with \`--code-change-file <path>\`. Ask if unclear.
+- \`--trace-ids <id>,<id>\` replays specific traces; with \`--dataset-id\`, as a subset of that dataset. \`--attempts <n>\` repeats each trace. \`--cloud\` runs it on GitHub Actions. \`--help\` lists every option.
+${replaysNeedSessionIdFromContext ? REPLAY_SESSION_ID_LINE : ""}- Each replay creates an experiment. ${getReplayStatus.name} reports its progress. If it stopped early, resume it with the same command plus \`--resume <experiment-id>\`, minus the flags that pick traces.
+
+Scenarios from traces:
+- \`bitfab-seed --registry <registry-path> <trace-function-key> --from-trace <trace-id>\` makes its scenario and runs nothing. Run it with \`--scenario-ids\`. Ruby and Go rerun the trace for real, so warn the user there.
+
+Waiting for replays:
+- A foreground run ends with its results. Start a long one, or one with \`--cloud\` (add \`--cloud-detach\`), in the background, and read its results with ${getExperiment.name} once it finishes.
+
+Fixing a dataset's failing traces:
+- After a dataset replay, ${listExperimentTraces.name} ends with the flags that rerun only the failing traces as a subset.
+- \`--only-drafts\` with \`--dataset-id\` replays only the dataset traces with a draft assertion.
+- Fix and rerun that subset until it passes, then replay the whole dataset once.
+
+Experiment groups:
+- Every replay needs \`--experiment-group-id\`: one series of runs testing one thing, never one per session or branch. Reuse one from ${listExperimentGroups.name} for the same thing, else a new UUID.
+- Name each run with \`--name\` (what changed) and each new group with \`--experiment-group-name\` (what it tests); name unnamed ones with ${saveExperiment.name} or ${saveExperimentGroup.name}.
+- Compare against an earlier run with \`--baseline-experiment-id <experiment-id>\` or ${saveExperiment.name}.
+- Read results with ${listExperiments.name} and ${getExperiment.name}; report what improved and regressed against the baseline.
+
+Reading what happened:
+- Find the traced function with ${listTraceFunctions.name} and its traces with ${searchTraces.name}. Read them with ${getTraces.name} and a long value with ${getSpanField.name}.
+
+Writing down what should happen:
+- An assertion says what should happen when a trace is replayed: write and retire them with ${saveAssertions.name} (drafts until confirmed). ${saveInvariant.name} saves a rule every run should follow.
+- A verdict says whether a run passed an assertion: read assertions with ${getAssertions.name}, save one with ${saveVerdicts.name} (source "agent" for yours, "human" only for the user's).
+
+Scenarios no trace shows yet:
+- Create them from descriptions with ${saveScenario.name} (\`scenarios\`); set inputs and sandboxes there, or \`generate: true\` on a \`scenarioId\` writes inputs from the parameters \`bitfab-register --registry <path>\` sends. Run them with \`--scenario-ids\`. The first run becomes their trace.
+
+Datasets (traces replayed together): ${listDatasets.name}, ${saveDataset.name}, ${addTracesToDataset.name}.
+
+To instrument code, check tracing, set up replay, or log in, follow that same page.${updateLine}`;
+}
+
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bitfabToolHandlers.js
 import { readFile as readFile3 } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -43684,58 +43734,6 @@ function createBitfabToolHandlers(platform, getConfig2, pluginVersion) {
     handle: (args) => proxyToolCall(contract.name, args)
   }));
   return { proxy, handlers, retiredHandlers };
-}
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/setupDocs.js
-var SETUP_DOCS_URL = "https://docs.bitfab.ai/setup.md";
-
-// _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/mcpInstructions.js
-function buildMcpInstructions(platform) {
-  return renderMcpInstructions(platform);
-}
-var REPLAY_SESSION_ID_LINE = "- Start every replay command with `AGENT_SESSION_ID=<agent_session_id> `, the id in this session's context, so its experiment is tied to this chat.\n";
-function renderMcpInstructions(platform) {
-  return `Bitfab records traces of AI agent runs and helps the user improve the code that produced them.
-There is no special command for this work: use these tools and the SDK's commands.
-
-Running the agent against the current code:
-- The SDK's scenario runner, \`bitfab-run-scenarios\`, runs traces and scenarios on the current code. Older SDKs call it \`bitfab-replay\`.
-- It needs a replay registry (\`scripts/replayRegistry.*\`, \`scripts/replay_registry.*\`, or \`cmd/registry/main.go\`); if missing, write one: ${SETUP_DOCS_URL}
-- Run it from the project directory: \`pnpm exec bitfab-run-scenarios --registry <registry-path> <trace-function-key> --dataset-id <dataset-id>\`, with \`uv run\` or \`poetry run\` (Python) or \`bundle exec\` (Ruby) in place of \`pnpm exec\`. Go: \`go run ./cmd/registry <trace-function-key> ...\`.
-- Every replay needs \`--code-change\`: \`working-tree\`, \`last-branch\`, \`default-branch\`, \`ref\` with \`--code-change-base <branch|sha>\`, \`skip\`, or \`manual\` with \`--code-change-file <path>\`. Ask if unclear.
-- \`--trace-ids <id>,<id>\` replays specific traces; with \`--dataset-id\`, as a subset of that dataset. \`--attempts <n>\` repeats each trace. \`--cloud\` runs it on GitHub Actions. \`--help\` lists every option.
-${platform.replaysNeedSessionIdFromContext ? REPLAY_SESSION_ID_LINE : ""}- Each replay creates an experiment. ${getReplayStatus.name} reports its progress. If it stopped early, resume it with the same command plus \`--resume <experiment-id>\`, minus the flags that pick traces.
-
-Scenarios from traces:
-- \`bitfab-seed --registry <registry-path> <trace-function-key> --from-trace <trace-id>\` makes its scenario and runs nothing. Run it with \`--scenario-ids\`. Ruby and Go rerun the trace for real, so warn the user there.
-
-Waiting for replays:
-- A foreground run ends with its results. Start a long one, or one with \`--cloud\` (add \`--cloud-detach\`), in the background, and read its results with ${getExperiment.name} once it finishes.
-
-Fixing a dataset's failing traces:
-- After a dataset replay, ${listExperimentTraces.name} ends with the flags that rerun only the failing traces as a subset.
-- \`--only-drafts\` with \`--dataset-id\` replays only the dataset traces with a draft assertion.
-- Fix and rerun that subset until it passes, then replay the whole dataset once.
-
-Experiment groups:
-- Every replay needs \`--experiment-group-id\`: one series of runs testing one thing, never one per session or branch. Reuse one from ${listExperimentGroups.name} for the same thing, else a new UUID.
-- Name each run with \`--name\` (what changed) and each new group with \`--experiment-group-name\` (what it tests); name unnamed ones with ${saveExperiment.name} or ${saveExperimentGroup.name}.
-- Compare against an earlier run with \`--baseline-experiment-id <experiment-id>\` or ${saveExperiment.name}.
-- Read results with ${listExperiments.name} and ${getExperiment.name}; report what improved and regressed against the baseline.
-
-Reading what happened:
-- Find the traced function with ${listTraceFunctions.name} and its traces with ${searchTraces.name}. Read them with ${getTraces.name} and a long value with ${getSpanField.name}.
-
-Writing down what should happen:
-- An assertion says what should happen when a trace is replayed: write and retire them with ${saveAssertions.name} (drafts until confirmed). ${saveInvariant.name} saves a rule every run should follow.
-- A verdict says whether a run passed an assertion: read assertions with ${getAssertions.name}, save one with ${saveVerdicts.name} (source "agent" for yours, "human" only for the user's).
-
-Scenarios no trace shows yet:
-- Create them from descriptions with ${saveScenario.name} (\`scenarios\`); set inputs and sandboxes there, or \`generate: true\` on a \`scenarioId\` writes inputs from the parameters \`bitfab-register --registry <path>\` sends. Run them with \`--scenario-ids\`. The first run becomes their trace.
-
-Datasets (traces replayed together): ${listDatasets.name}, ${saveDataset.name}, ${addTracesToDataset.name}.
-
-To instrument code, check tracing, set up replay, or log in, follow that same page. Use \`${platform.updateHint}\` to update the plugin or SDK.`;
 }
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/mcpServer.js
