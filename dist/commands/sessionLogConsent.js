@@ -1,7 +1,7 @@
 import { createRequire as __bitfabCreateRequire } from 'node:module'; const require = __bitfabCreateRequire(import.meta.url);
 import {
   runSessionLogConsent
-} from "../chunks/chunk-ISGKB25Q.js";
+} from "../chunks/chunk-TS7373HB.js";
 
 // _target/dist/commands/sessionLogConsent.js
 try {
