@@ -5475,8 +5475,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path11) {
-      let input2 = path11;
+    function removeDotSegments(path12) {
+      let input2 = path12;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -5550,11 +5550,11 @@ var require_utils = __commonJS({
       }
       return output2.join("");
     }
-    function removeDotSegmentsRelative(path11) {
-      if (path11 === "" || path11[0] === "/") {
-        return removeDotSegments(path11);
+    function removeDotSegmentsRelative(path12) {
+      if (path12 === "" || path12[0] === "/") {
+        return removeDotSegments(path12);
       }
-      const segments = path11.split("/");
+      const segments = path12.split("/");
       const last = segments.length - 1;
       const output2 = [];
       let trailingDirectory = false;
@@ -5917,8 +5917,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path11 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path11 && path11 !== "/" ? path11 : void 0;
+        const path12 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path12 && path12 !== "/" ? path12 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -9722,10 +9722,10 @@ function emitJson(event) {
 }
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/pageLink.js
-function emitPageLink(path11) {
+function emitPageLink(path12) {
   emitJson({
     event: "link",
-    url: `${getConfig().serviceUrl.replace(/\/$/, "")}${path11}`
+    url: `${getConfig().serviceUrl.replace(/\/$/, "")}${path12}`
   });
 }
 
@@ -10648,8 +10648,8 @@ async function closeLoginWindow(signInUrl) {
   if (!["http:", "https:"].includes(url2.protocol) || url2.username !== "" || url2.password !== "" || !/^\/plugin\/auth\/[a-z0-9-]+$/.test(url2.pathname) || marker === null || !/^[a-f0-9]{32}$/.test(marker)) {
     return;
   }
-  const appNames = getChromiumBrowsers().flatMap((browser) => browser.binaryPaths.flatMap((path11) => {
-    const appName = path11.match(/\/([^/]+)\.app\//)?.[1];
+  const appNames = getChromiumBrowsers().flatMap((browser) => browser.binaryPaths.flatMap((path12) => {
+    const appName = path12.match(/\/([^/]+)\.app\//)?.[1];
     return appName === void 0 ? [] : [appName];
   }));
   await Promise.all(appNames.map((appName) => new Promise((resolve2) => {
@@ -10807,15 +10807,15 @@ async function runOpenDatasetExperiments(_platform) {
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/commands/pageLink.js
 function runPageLink() {
-  const [path11] = positionalArgs([
+  const [path12] = positionalArgs([
     { name: "path", description: "Relative Bitfab page path." }
   ]);
-  const url2 = new URL(path11, "https://bitfab.invalid");
+  const url2 = new URL(path12, "https://bitfab.invalid");
   const pluginPage = /^\/plugin\/(?:auth\/|sign-in(?:\/|$)|trace-functions\/[^/]+\/template-preview(?:\/|$))/;
-  if (!path11.startsWith("/") || path11.startsWith("//") || path11.includes("\\") || url2.origin !== "https://bitfab.invalid" || /^\/(?:studio|trace-plan|trace-plans)(?:\/|$)/.test(url2.pathname) || url2.pathname.startsWith("/plugin/") && !pluginPage.test(url2.pathname)) {
+  if (!path12.startsWith("/") || path12.startsWith("//") || path12.includes("\\") || url2.origin !== "https://bitfab.invalid" || /^\/(?:studio|trace-plan|trace-plans)(?:\/|$)/.test(url2.pathname) || url2.pathname.startsWith("/plugin/") && !pluginPage.test(url2.pathname)) {
     throw new Error("Provide an app page path or a plugin login or template-preview path.");
   }
-  emitPageLink(path11);
+  emitPageLink(path12);
 }
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/commands/sessionLogConsent.js
@@ -11686,10 +11686,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path11) {
-  if (!path11)
+function getElementAtPath(obj, path12) {
+  if (!path12)
     return obj;
-  return path11.reduce((acc, key) => acc?.[key], obj);
+  return path12.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -12029,11 +12029,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path11, issues) {
+function prefixIssues(path12, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path11);
+    iss.path.unshift(path12);
     return iss;
   });
 }
@@ -12495,16 +12495,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path11 = []) => {
+  const processError = (error63, path12 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path11, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path12, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path12, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path12, ...issue2.path]);
       } else {
-        const fullpath = [...path11, ...issue2.path];
+        const fullpath = [...path12, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -12543,17 +12543,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path11 = []) => {
+  const processError = (error63, path12 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path11, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path12, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path12, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path11, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path12, ...issue2.path]);
       } else {
-        const fullpath = [...path11, ...issue2.path];
+        const fullpath = [...path12, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -12592,8 +12592,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path11 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path11) {
+  const path12 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path12) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -29731,13 +29731,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path11 = ref.slice(1).split("/").filter(Boolean);
-  if (path11.length === 0) {
+  const path12 = ref.slice(1).split("/").filter(Boolean);
+  if (path12.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path11[0] === defsKey) {
-    const key = path11[1] === void 0 ? void 0 : decodeJSONPointerSegment(path11[1]);
+  if (path12[0] === defsKey) {
+    const key = path12[1] === void 0 ? void 0 : decodeJSONPointerSegment(path12[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -30614,8 +30614,8 @@ async function runStartTemplatePreview(platform, pluginVersion) {
   emitPageLink(buildTemplatePreviewPath(args[0], ticket.id));
 }
 function buildTemplatePreviewPath(functionKey, ticketId) {
-  const path11 = `/plugin/trace-functions/${encodeURIComponent(functionKey)}/template-preview`;
-  return ticketId ? `${path11}?ticket=${encodeURIComponent(ticketId)}` : path11;
+  const path12 = `/plugin/trace-functions/${encodeURIComponent(functionKey)}/template-preview`;
+  return ticketId ? `${path12}?ticket=${encodeURIComponent(ticketId)}` : path12;
 }
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/updates.js
@@ -32444,8 +32444,18 @@ async function runUserPromptSubmit(pluginVersion, platform, agent = "claude-code
 }
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/hooks/sessionStart.js
+import path10 from "node:path";
+function sessionProjectRoot() {
+  const root = [
+    process.env.CLAUDE_PROJECT_DIR,
+    process.env.CURSOR_PROJECT_DIR
+  ].find((dir) => dir && path10.isAbsolute(dir));
+  return root ?? process.cwd();
+}
 async function collectSessionStartMessages(currentVersion, platform, pluginRoot, scriptUrl) {
   const messages = [];
+  const projectRoot = sessionProjectRoot();
+  process.env.BITFAB_PROJECT_ROOT ??= projectRoot;
   const devBuildActive = isDevBuildActive(platform, scriptUrl);
   const prefix = devBuildActive ? "[Bitfab Dev]" : "[Bitfab]";
   if (devBuildActive && pluginRoot) {
@@ -32487,7 +32497,7 @@ async function collectSessionStartMessages(currentVersion, platform, pluginRoot,
     }
   }
   try {
-    const outdated = checkForSdkUpdatesOffline(process.cwd()).filter((s) => s.updateAvailable && s.latest);
+    const outdated = checkForSdkUpdatesOffline(projectRoot).filter((s) => s.updateAvailable && s.latest);
     if (outdated.length > 0) {
       const lines = [
         `${prefix} SDK update${outdated.length > 1 ? "s" : ""} available:`
@@ -32901,8 +32911,8 @@ function getErrorMap2() {
 
 // _target/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path11, errorMaps, issueData } = params;
-  const fullPath = [...path11, ...issueData.path || []];
+  const { data, path: path12, errorMaps, issueData } = params;
+  const fullPath = [...path12, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -33017,11 +33027,11 @@ var errorUtil;
 
 // _target/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path11, key) {
+  constructor(parent, value, path12, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path11;
+    this._path = path12;
     this._key = key;
   }
   get path() {
@@ -36572,11 +36582,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path11) {
-  if (path11.length === 0) {
+function getDotPath(path12) {
+  if (path12.length === 0) {
     return "object root";
   }
-  return path11.reduce((acc, seg, index) => {
+  return path12.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -43768,7 +43778,7 @@ var ROLLOUT_TAIL_BYTES = 256 * 1024;
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/installScope.js
 import fs11 from "node:fs";
 import os9 from "node:os";
-import path10 from "node:path";
+import path11 from "node:path";
 function pluginUpdateScopes(scopes) {
   return scopes.length > 0 ? [...scopes] : ["user"];
 }
@@ -43778,18 +43788,18 @@ function installScopeAppliesToProject(projectPath, projectDir) {
   }
   const project = canonicalPath(projectPath);
   const current = canonicalPath(projectDir);
-  return current === project || current.startsWith(`${project}${path10.sep}`);
+  return current === project || current.startsWith(`${project}${path11.sep}`);
 }
 function canonicalPath(target) {
   try {
-    return fs11.realpathSync(path10.resolve(target));
+    return fs11.realpathSync(path11.resolve(target));
   } catch {
-    return path10.resolve(target);
+    return path11.resolve(target);
   }
 }
 function detectClaudeInstallScopes(pluginKey, homeDir = os9.homedir(), projectDir = process.cwd()) {
   try {
-    const installedPath = path10.join(homeDir, ".claude", "plugins", "installed_plugins.json");
+    const installedPath = path11.join(homeDir, ".claude", "plugins", "installed_plugins.json");
     const content = fs11.readFileSync(installedPath, "utf-8");
     const data = JSON.parse(content);
     const entries = data.plugins?.[pluginKey] ?? [];
