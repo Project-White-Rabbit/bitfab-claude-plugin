@@ -4,11 +4,11 @@ import {
 } from "./chunks/chunk-FQSXOP32.js";
 import {
   platform
-} from "./chunks/chunk-GFIYI3VK.js";
+} from "./chunks/chunk-GOZ3QRCP.js";
 import {
   getConfig,
   startMcpServer
-} from "./chunks/chunk-5K4V7MT5.js";
+} from "./chunks/chunk-FMGKVFWM.js";
 
 // _target/dist/mcpServer.js
 startMcpServer(platform, getConfig, getVersion()).catch((err) => {
