@@ -30973,8 +30973,8 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.89.23",
-  python: "0.90.26",
+  typescript: "0.89.24",
+  python: "0.90.27",
   ruby: "0.89.1",
   go: "0.89.1"
 };
