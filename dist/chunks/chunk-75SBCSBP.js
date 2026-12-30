@@ -30973,10 +30973,10 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.89.24",
-  python: "0.90.27",
-  ruby: "0.89.1",
-  go: "0.89.1"
+  typescript: "0.90.0",
+  python: "0.91.0",
+  ruby: "0.90.0",
+  go: "0.90.0"
 };
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/installedSdk.js
@@ -42222,47 +42222,31 @@ var StdioServerTransport = class {
 // _target/node_modules/.pnpm/bitfab-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-lib/node_modules/bitfab-lib/dist/deprecatedToolNames.js
 var DEPRECATED_TOOL_NAMES = {
   read_traces: "get_traces",
-  read_trace_labels: "get_trace_verdicts",
-  read_grader_labels: "get_grader_verdicts",
+  read_trace_labels: "get_verdicts",
   read_span_field: "get_span_field",
   get_experiment_traces: "list_experiment_traces",
   update_template: "save_template",
   update_agent_labels: "save_agent_verdicts",
   set_human_labels: "save_human_verdicts",
   create_dataset: "save_dataset",
-  add_grader_to_experiment_group: "add_graders_to_experiment_group",
-  get_trace_labels: "get_trace_verdicts",
+  get_trace_labels: "get_verdicts",
   generate_label_evidence: "generate_verdict_evidence",
-  get_grader_labels: "get_grader_verdicts",
-  save_grader_labels: "save_grader_verdicts",
   save_agent_labels: "save_agent_verdicts",
   save_human_labels: "save_human_verdicts",
   save_trace_assertions: "save_assertions",
   get_trace_assertions: "get_assertions",
   list_trace_assertions: "list_assertions",
   get_scenario_template: "get_trace_visualization_template",
-  save_scenario_template: "save_trace_visualization_template"
+  save_scenario_template: "save_trace_visualization_template",
+  get_trace_verdicts: "get_verdicts"
 };
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function rewriteRenamedToolArguments(deprecatedName, args) {
-  if (deprecatedName !== "add_grader_to_experiment_group" || !isRecord(args)) {
-    return args;
-  }
-  const { graderId, ...rest } = args;
-  if (typeof graderId !== "string" || "graderIds" in rest) {
-    return args;
-  }
-  return { ...rest, graderIds: [graderId] };
 }
 var DEPRECATED_ARGUMENT_NAMES = {
   search_traces: { testRunId: "experimentId" },
   save_verdicts: { testRunId: "experimentId" },
   save_agent_verdicts: { testRunId: "experimentId" },
-  rerun_graders_on_experiment: { testRunId: "experimentId" },
-  add_graders_to_experiment: { testRunId: "experimentId" },
-  remove_graders_from_experiment: { testRunId: "experimentId" },
   list_experiment_traces: { testRunId: "experimentId" },
   get_replay_status: { testRunId: "experimentId" },
   save_experiment_group: { testRunIds: "experimentIds" },
@@ -42302,8 +42286,7 @@ function rewriteMessage(message) {
   }
   const renamedTo = DEPRECATED_TOOL_NAMES[params.name];
   const currentName = renamedTo ?? params.name;
-  const toolArgs = renamedTo ? rewriteRenamedToolArguments(params.name, params.arguments) : params.arguments;
-  const argumentRewrite = rewriteArgumentNames(currentName, toolArgs);
+  const argumentRewrite = rewriteArgumentNames(currentName, params.arguments);
   const deprecatedNames = [
     ...renamedTo ? [params.name] : [],
     ...argumentRewrite.deprecatedNames
@@ -42347,7 +42330,7 @@ var dateOnlyStringSchema = external_exports.string().regex(DATE_PATTERN, "Must b
   const date5 = parseDateOnly(value);
   return date5.getFullYear() === year && date5.getMonth() === month - 1 && date5.getDate() === day;
 }, "Must be a valid calendar date");
-var GET_TRACE_VERDICTS_MAX_IDS = 100;
+var GET_VERDICTS_MAX_IDS = 100;
 var GET_TRACES_DEFAULT_SPAN_LIMIT = 50;
 var SPAN_READ_MAX_RESPONSE_CHARS = 32e3;
 var GET_TRACES_MAX_SPAN_LIMIT = 200;
@@ -42372,10 +42355,6 @@ var GET_TRACE_ASSERTIONS_MAX_IDS = 100;
 var MAX_ASSERTIONS_PER_REQUEST = 50;
 var MAX_ASSIGNEE_EMAIL_LENGTH = 320;
 var MAX_PROPERTY_VALUES_PER_REQUEST = 50;
-var GET_GRADER_VERDICTS_MAX_IDS = 100;
-var DEFAULT_GRADER_VERDICT_LIMIT = 50;
-var MAX_GRADER_VERDICT_LIMIT = 200;
-var SAVE_GRADER_VERDICTS_MAX_ENTRIES = 200;
 function parseJsonString(val) {
   if (typeof val !== "string") {
     return val;
@@ -42620,7 +42599,7 @@ var searchTraces = {
 var getTraces = {
   name: "get_traces",
   title: "Get Traces",
-  description: `Read one or more traces by ID. Includes inputs, outputs, status, environment tag, trace-level duration (ms), token usage (in/out/cached/total), and model (when available). Use these to compare latency and cost between a trace and its scenario run. Returns span details (input, output, reasoning, content, context, errors) plus per-span duration, tokens, time-to-first-token, and model when available. Use \`scope: "summary"\` when scanning many traces to keep the response small; \`scope: "full"\` when you need the complete untruncated detail of a few traces. Spans come back one page at a time (${GET_TRACES_DEFAULT_SPAN_LIMIT} per trace by default) and the whole response is capped in size, so it always fits in context. When a trace has more spans than one page, the response lists every span name and span type with its count and says which spanOffset reads the next page: narrow with spanNames (only spans with those names), spanTypes (only spans of those types, e.g. ["llm"] for the model calls) and spanFields (only those fields) rather than paging through thousands of spans, and fetch any one truncated field in full with get_span_field. To load only verdicts + annotations for many traces at once (no span content), use get_trace_verdicts instead.`,
+  description: `Read one or more traces by ID. Includes inputs, outputs, status, environment tag, trace-level duration (ms), token usage (in/out/cached/total), and model (when available). Use these to compare latency and cost between a trace and its scenario run. Returns span details (input, output, reasoning, content, context, errors) plus per-span duration, tokens, time-to-first-token, and model when available. Use \`scope: "summary"\` when scanning many traces to keep the response small; \`scope: "full"\` when you need the complete untruncated detail of a few traces. Spans come back one page at a time (${GET_TRACES_DEFAULT_SPAN_LIMIT} per trace by default) and the whole response is capped in size, so it always fits in context. When a trace has more spans than one page, the response lists every span name and span type with its count and says which spanOffset reads the next page: narrow with spanNames (only spans with those names), spanTypes (only spans of those types, e.g. ["llm"] for the model calls) and spanFields (only those fields) rather than paging through thousands of spans, and fetch any one truncated field in full with get_span_field. To load only verdicts + annotations for many traces at once (no span content), use get_verdicts instead.`,
   inputSchema: {
     traceIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(10)).describe("Trace IDs to read (1-10)"),
     scope: external_exports.enum(["summary", "full"]).optional().default("summary").describe('Level of span detail. "summary" (default) renders the same span structure as full but caps each span (its fields share a ~1500-char budget) and each trace-level field (~2000 chars), and leaves out any span field over 10k chars, printing its size instead (name it in spanFields to preview it anyway, or read it in full with get_span_field): prefer it when scanning or identifying candidate traces. "full" renders every field untruncated up to 10k chars each, with no per-span ceiling, until the response size cap: use it when you need complete detail on a handful of spans, ideally narrowed with spanNames.'),
@@ -42631,18 +42610,18 @@ var getTraces = {
     spanFields: external_exports.preprocess(parseJsonString, external_exports.array(spanFieldSchema).max(6)).optional().describe("Only show these span fields (input, output, reasoning, content, errors, contexts). Omit to show all of them, with fields over 10k chars left out in summary scope. A field named here is previewed even when it is large. Pass [] to list spans with only their name, ID, duration, tokens, and model, which is the cheapest way to see a large trace's shape.")
   }
 };
-var getTraceVerdicts = {
-  name: "get_trace_verdicts",
-  title: "Get Trace Verdicts",
-  description: `Read just the verdicts for one or more traces by ID: returns each trace's pass/fail verdict, its annotation (the reviewer's reasoning), its saved { spanId, text } evidence, and whether the verdict is human-validated (a person gave or confirmed it). Per-assertion verdicts follow on indented lines, one per assertion, keyed by the assertionId the write used, each with its own verdict, annotation, evidence, confidence, and author, so a verdict written per assertion reads back per assertion rather than as a tally. A verdict reads ABSTAINED when the judge could not find the evidence the assertion needed: it counts as a fail in the passed/failed tally and the trace's verdict, and the tally also says how many of the fails were abstentions, so you can tell judge coverage from the agent's behavior. No span content, inputs, or outputs are loaded, so the response is small and one call accepts up to ${GET_TRACE_VERDICTS_MAX_IDS} IDs. Use this to load a whole dataset's verdicts into context in a single call (e.g. when building or confirming a dataset). When you need a trace's actual inputs/outputs/spans, use get_traces instead. This returns verdicts on runs that already happened; for what a trace SHOULD do the next time it runs, use get_assertions.`,
+var getVerdicts = {
+  name: "get_verdicts",
+  title: "Get Verdicts",
+  description: `Read just the verdicts for one or more traces by ID: returns each trace's pass/fail verdict, its annotation (the reviewer's reasoning), its saved { spanId, text } evidence, and whether the verdict is human-validated (a person gave or confirmed it). Per-assertion verdicts follow on indented lines, one per assertion, keyed by the assertionId the write used, each with its own verdict, annotation, evidence, confidence, and author, so a verdict written per assertion reads back per assertion rather than as a tally. A verdict reads ABSTAINED when the judge could not find the evidence the assertion needed: it counts as a fail in the passed/failed tally and the trace's verdict, and the tally also says how many of the fails were abstentions, so you can tell judge coverage from the agent's behavior. No span content, inputs, or outputs are loaded, so the response is small and one call accepts up to ${GET_VERDICTS_MAX_IDS} IDs. Use this to load a whole dataset's verdicts into context in a single call (e.g. when building or confirming a dataset). When you need a trace's actual inputs/outputs/spans, use get_traces instead. This returns verdicts on runs that already happened; for what a trace SHOULD do the next time it runs, use get_assertions.`,
   inputSchema: {
-    traceIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(GET_TRACE_VERDICTS_MAX_IDS)).describe(`Trace IDs to read verdicts for (1-${GET_TRACE_VERDICTS_MAX_IDS})`)
+    traceIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(GET_VERDICTS_MAX_IDS)).describe(`Trace IDs to read verdicts for (1-${GET_VERDICTS_MAX_IDS})`)
   }
 };
 var generateVerdictEvidence = {
   name: "generate_verdict_evidence",
   title: "Generate Verdict Evidence",
-  description: "Suggest span-by-span evidence that could support a verdict on one assertion on a specific evaluated trace. Pass the original trace, or the trace a scenario run produced, whichever is being judged; an inherited assertion is checked against that run's spans. The service narrows the selected trace to spans relevant to the assertion, then returns evidence items with traceId, assertionId, spanId, text, spanName, signature-only parameters (names and runtime types, never values), spanType, and isMocked. Use get_assertions to obtain assertion IDs. Saved `{ spanId, text }` evidence is read with get_trace_verdicts instead.",
+  description: "Suggest span-by-span evidence that could support a verdict on one assertion on a specific evaluated trace. Pass the original trace, or the trace a scenario run produced, whichever is being judged; an inherited assertion is checked against that run's spans. The service narrows the selected trace to spans relevant to the assertion, then returns evidence items with traceId, assertionId, spanId, text, spanName, signature-only parameters (names and runtime types, never values), spanType, and isMocked. Use get_assertions to obtain assertion IDs. Saved `{ spanId, text }` evidence is read with get_verdicts instead.",
   inputSchema: {
     traceId: external_exports.uuid().describe("The original trace, or the trace a scenario run produced, whose spans should be evaluated."),
     assertionId: external_exports.uuid().describe("The assertion the evidence would support.")
@@ -42694,7 +42673,7 @@ var agentVerdictEntryShape = external_exports.object({
 var saveAgentVerdicts = retired({
   name: "save_agent_verdicts",
   title: "Save Agent Verdicts",
-  description: "Set, skip, abstain on, or archive the agent's pass/fail verdict on one or more of a trace's confirmed assertions (`verdictSource=\"agent\"`). Every verdict, skip, and abstention scores ONE assertion and must carry its `assertionId` (the `[ID: ...]` get_assertions prints). Verdicts are only ever written on assertions, never directly on a trace: a trace with no confirmed assertions gets no verdict, so add assertions first (save_assertions) or report your judgment in the conversation. Use this AFTER you have read the traces with get_traces and decided yourself whether each one looks like a pass, a fail, or genuinely cannot be judged. To set a verdict, pass `verdict` (\"pass\" or \"fail\") and `annotation` (your reasoning, shown to the human reviewer beside the verdict). Add `evidence` as `{ spanId, text }` entries to ground that reasoning in spans on the evaluated trace. Optionally pass `confidence` (`VeryLow|Low|Medium|High|VeryHigh`) to record how confident you are, shown beside the verdict so reviewers can look at low-confidence verdicts first. To explicitly skip an assertion you cannot decide on (instead of leaving it with no verdict), pass `skip: true` and omit verdict. That records an explicit skip so coverage checks know you intentionally did not judge it, and `annotation` still applies: pass it to say why the verdict was withheld (the check never ran, the tape was punctured, the run never terminated), which is the only place a reader learns that. A skip with no annotation clears the note the previous verdict carried, so a stale reason never sits under a withheld verdict. When you read the trace and the evidence does not show the part of the run the assertion checks at all (the message it sent, the call it made, the answer it gave), so nothing can confirm or deny the assertion, pass `verdict: \"abstained\"`. That is counted as a FAIL in every pass rate, since anything short of an evidenced pass is a fail, but it is stored and shown as an abstention so a reader sees judge coverage rather than the agent's behavior; `annotation` says what the evidence would have had to show. Abstaining is not a skip: a skip is for a check that never ran, an abstention is for a check that ran and found nothing to judge. To clear a previously-set agent verdict (e.g., you changed your mind or judged the wrong trace), pass `archive: true` and omit verdict/annotation; an archive may omit `assertionId` to clear an old whole-trace agent verdict. A verdict counts as soon as it is written; there is no confirmation step, and a person can override it with their own verdict. You can also give a verdict on an assertion Bitfab's judge already decided (shown with source `bitfab_judge`): yours is saved beside the judge's and becomes the one counted, unless a person gave one, and archiving yours makes the judge's count again. Archiving is non-destructive: the row is hidden from all reads but kept for audit, and you can immediately judge the assertion again from scratch. For the results of scenario runs, key each verdict by the result item's `originalTraceId` (the original trace that was run again; `sourceTraceId` is accepted as a deprecated alias) plus the top-level `experimentId` instead of a `traceId`: the server resolves it to the trace that run produced via lineage, so you never need that trace's server-generated id. When the experiment ran each trace more than once, also pass the item's `attempt` so each attempt gets its own verdict. Returns an agent-readable summary with one parseable effective verdict line per entry you sent (so a trace scored on several assertions gets one line per assertion), keyed by the id you supplied (`originalTraceId` for verdicts on scenario runs, otherwise `traceId`), so command callers can verify persistence. Before judging a scenario run, call get_assertions on the original trace ids: an assertion says what the user asked this specific case to do, so the verdict is measured against that rather than a guess. When an assertion's target cannot be found on the trace you are judging, the check never ran, so pass `skip: true` for that assertion rather than recording a FAIL. Send one entry per assertion, all in the same call. get_trace_verdicts reads these back one line per assertion, keyed by the same assertionId, so a per-assertion write is verifiable per assertion. The old `labels` array, with `label` (true or false) and `abstain` on each entry, is still accepted.",
+  description: "Set, skip, abstain on, or archive the agent's pass/fail verdict on one or more of a trace's confirmed assertions (`verdictSource=\"agent\"`). Every verdict, skip, and abstention scores ONE assertion and must carry its `assertionId` (the `[ID: ...]` get_assertions prints). Verdicts are only ever written on assertions, never directly on a trace: a trace with no confirmed assertions gets no verdict, so add assertions first (save_assertions) or report your judgment in the conversation. Use this AFTER you have read the traces with get_traces and decided yourself whether each one looks like a pass, a fail, or genuinely cannot be judged. To set a verdict, pass `verdict` (\"pass\" or \"fail\") and `annotation` (your reasoning, shown to the human reviewer beside the verdict). Add `evidence` as `{ spanId, text }` entries to ground that reasoning in spans on the evaluated trace. Optionally pass `confidence` (`VeryLow|Low|Medium|High|VeryHigh`) to record how confident you are, shown beside the verdict so reviewers can look at low-confidence verdicts first. To explicitly skip an assertion you cannot decide on (instead of leaving it with no verdict), pass `skip: true` and omit verdict. That records an explicit skip so coverage checks know you intentionally did not judge it, and `annotation` still applies: pass it to say why the verdict was withheld (the check never ran, the tape was punctured, the run never terminated), which is the only place a reader learns that. A skip with no annotation clears the note the previous verdict carried, so a stale reason never sits under a withheld verdict. When you read the trace and the evidence does not show the part of the run the assertion checks at all (the message it sent, the call it made, the answer it gave), so nothing can confirm or deny the assertion, pass `verdict: \"abstained\"`. That is counted as a FAIL in every pass rate, since anything short of an evidenced pass is a fail, but it is stored and shown as an abstention so a reader sees judge coverage rather than the agent's behavior; `annotation` says what the evidence would have had to show. Abstaining is not a skip: a skip is for a check that never ran, an abstention is for a check that ran and found nothing to judge. To clear a previously-set agent verdict (e.g., you changed your mind or judged the wrong trace), pass `archive: true` and omit verdict/annotation; an archive may omit `assertionId` to clear an old whole-trace agent verdict. A verdict counts as soon as it is written; there is no confirmation step, and a person can override it with their own verdict. You can also give a verdict on an assertion Bitfab's judge already decided (shown with source `bitfab_judge`): yours is saved beside the judge's and becomes the one counted, unless a person gave one, and archiving yours makes the judge's count again. Archiving is non-destructive: the row is hidden from all reads but kept for audit, and you can immediately judge the assertion again from scratch. For the results of scenario runs, key each verdict by the result item's `originalTraceId` (the original trace that was run again; `sourceTraceId` is accepted as a deprecated alias) plus the top-level `experimentId` instead of a `traceId`: the server resolves it to the trace that run produced via lineage, so you never need that trace's server-generated id. When the experiment ran each trace more than once, also pass the item's `attempt` so each attempt gets its own verdict. Returns an agent-readable summary with one parseable effective verdict line per entry you sent (so a trace scored on several assertions gets one line per assertion), keyed by the id you supplied (`originalTraceId` for verdicts on scenario runs, otherwise `traceId`), so command callers can verify persistence. Before judging a scenario run, call get_assertions on the original trace ids: an assertion says what the user asked this specific case to do, so the verdict is measured against that rather than a guess. When an assertion's target cannot be found on the trace you are judging, the check never ran, so pass `skip: true` for that assertion rather than recording a FAIL. Send one entry per assertion, all in the same call. get_verdicts reads these back one line per assertion, keyed by the same assertionId, so a per-assertion write is verifiable per assertion. The old `labels` array, with `label` (true or false) and `abstain` on each entry, is still accepted.",
   inputSchema: {
     experimentId: external_exports.uuid().optional().describe("The experiment ID. Required when any verdict targets a trace by originalTraceId (verdicts on scenario runs); ignored otherwise."),
     verdicts: external_exports.preprocess(parseJsonString, external_exports.array(agentVerdictEntryShape).min(1).max(MAX_VERDICTS_PER_REQUEST)).optional().describe(`One entry per confirmed assertion, each carrying its assertionId; an archive entry may omit it (1-${MAX_VERDICTS_PER_REQUEST}). Required unless the deprecated labels is sent.`),
@@ -42713,7 +42692,7 @@ var humanVerdictEntryShape = external_exports.object({
 var saveHumanVerdicts = retired({
   name: "save_human_verdicts",
   title: "Save Human Verdicts",
-  description: "Record one or more pass/fail verdicts a person gave, which are VALIDATED immediately (`verdictSource=\"human\"`), on one or more of a trace's confirmed assertions. Unlike save_agent_verdicts (the agent's own verdicts), verdicts set here join the validated dataset the instant they are written and satisfy `search_traces` with `validated: true`. Pass `verdict` (\"pass\" or \"fail\"), `annotation` (the reasoning behind the verdict), and optionally `evidence` as `{ spanId, text }` entries grounded in the evaluated trace. Optionally pass `confidence` (`VeryLow|Low|Medium|High|VeryHigh`). USE ONLY when a person has explicitly decided the verdict, for example saving a known production bug as a test case. This records a verdict on a run that already happened; to record what a trace should do the next time it runs, use save_assertions. Do NOT use this for the agent's own first-pass guesses; use save_agent_verdicts for those. Every entry must carry the `assertionId` of the ONE assertion the person judged (the `[ID: ...]` get_assertions prints), one entry per assertion. A person's verdict on an assertion Bitfab's judge already decided is saved beside the judge's and becomes the one counted; the judge's stays readable with source `bitfab_judge`. Verdicts are never written directly on a trace, so a trace with no confirmed assertions needs assertions first (save_assertions). get_trace_verdicts reads these back one line per assertion, keyed by the same assertionId, so a per-assertion write is verifiable per assertion. The old `labels` array, with `label` (true or false) on each entry, is still accepted.",
+  description: "Record one or more pass/fail verdicts a person gave, which are VALIDATED immediately (`verdictSource=\"human\"`), on one or more of a trace's confirmed assertions. Unlike save_agent_verdicts (the agent's own verdicts), verdicts set here join the validated dataset the instant they are written and satisfy `search_traces` with `validated: true`. Pass `verdict` (\"pass\" or \"fail\"), `annotation` (the reasoning behind the verdict), and optionally `evidence` as `{ spanId, text }` entries grounded in the evaluated trace. Optionally pass `confidence` (`VeryLow|Low|Medium|High|VeryHigh`). USE ONLY when a person has explicitly decided the verdict, for example saving a known production bug as a test case. This records a verdict on a run that already happened; to record what a trace should do the next time it runs, use save_assertions. Do NOT use this for the agent's own first-pass guesses; use save_agent_verdicts for those. Every entry must carry the `assertionId` of the ONE assertion the person judged (the `[ID: ...]` get_assertions prints), one entry per assertion. A person's verdict on an assertion Bitfab's judge already decided is saved beside the judge's and becomes the one counted; the judge's stays readable with source `bitfab_judge`. Verdicts are never written directly on a trace, so a trace with no confirmed assertions needs assertions first (save_assertions). get_verdicts reads these back one line per assertion, keyed by the same assertionId, so a per-assertion write is verifiable per assertion. The old `labels` array, with `label` (true or false) on each entry, is still accepted.",
   inputSchema: {
     verdicts: external_exports.preprocess(parseJsonString, external_exports.array(humanVerdictEntryShape).min(1).max(MAX_VERDICTS_PER_REQUEST)).optional().describe(`One entry per confirmed assertion, each carrying its assertionId (1-${MAX_VERDICTS_PER_REQUEST}). Required unless the deprecated labels is sent.`),
     labels: external_exports.preprocess(parseJsonString, external_exports.array(humanVerdictEntryShape).min(1).max(MAX_VERDICTS_PER_REQUEST)).optional().meta({ deprecated: true }).describe("Deprecated: the old name for verdicts. Refused when verdicts is also sent.")
@@ -42749,7 +42728,7 @@ var verdictEntryShape = external_exports.object({
 var saveVerdicts = {
   name: "save_verdicts",
   title: "Save Verdicts",
-  description: `Record verdicts. A verdict says whether one run passed one confirmed assertion. Send one entry per assertion, named by \`assertionId\` alone (the \`[ID: ...]\` get_assertions prints): Bitfab finds the trace from the assertion. For a scenario run, also pass the top-level \`experimentId\`, and \`attempt\` on an entry when the experiment ran each trace more than once, and the verdict is saved on that experiment's run of the assertion's trace. \`source\` says who decided every verdict in the call. "agent" is your own judgment, given after you read the run with get_traces and its assertions with get_assertions. "human" is only for a verdict a person explicitly told you: it joins the validated dataset the moment it is written, so never use it for your own guess. "external" is for an assertion of kind external, which Bitfab never judges, when the verdict comes from the user's own eval harness, CI, or review queue. Pass \`verdict\` ("pass" or "fail") with \`annotation\`, the reasoning a reviewer reads beside it, and add \`evidence\` as \`{ spanId, text }\` entries and \`confidence\` when you have them. With source "agent" you can also pass \`verdict: "abstained"\` when the evidence does not show the part of the run the assertion checks (counted as a FAIL, shown as an abstention), \`skip: true\` when the check never ran, such as when the assertion's target cannot be found on the trace, and \`archive: true\` to clear a verdict you gave earlier. A verdict counts as soon as it is written. On one assertion a person's verdict counts over an agent's, and an agent's over the one Bitfab's judge or an external source gave. A trace with no confirmed assertion takes no verdict, so add one first with save_assertions. Up to ${MAX_VERDICTS_PER_REQUEST} entries per call, and the whole call is rejected if any entry is invalid. Returns one line per entry, and get_trace_verdicts reads them back.`,
+  description: `Record verdicts. A verdict says whether one run passed one confirmed assertion. Send one entry per assertion, named by \`assertionId\` alone (the \`[ID: ...]\` get_assertions prints): Bitfab finds the trace from the assertion. For a scenario run, also pass the top-level \`experimentId\`, and \`attempt\` on an entry when the experiment ran each trace more than once, and the verdict is saved on that experiment's run of the assertion's trace. \`source\` says who decided every verdict in the call. "agent" is your own judgment, given after you read the run with get_traces and its assertions with get_assertions. "human" is only for a verdict a person explicitly told you: it joins the validated dataset the moment it is written, so never use it for your own guess. "external" is for an assertion of kind external, which Bitfab never judges, when the verdict comes from the user's own eval harness, CI, or review queue. Pass \`verdict\` ("pass" or "fail") with \`annotation\`, the reasoning a reviewer reads beside it, and add \`evidence\` as \`{ spanId, text }\` entries and \`confidence\` when you have them. With source "agent" you can also pass \`verdict: "abstained"\` when the evidence does not show the part of the run the assertion checks (counted as a FAIL, shown as an abstention), \`skip: true\` when the check never ran, such as when the assertion's target cannot be found on the trace, and \`archive: true\` to clear a verdict you gave earlier. A verdict counts as soon as it is written. On one assertion a person's verdict counts over an agent's, and an agent's over the one Bitfab's judge or an external source gave. A trace with no confirmed assertion takes no verdict, so add one first with save_assertions. Up to ${MAX_VERDICTS_PER_REQUEST} entries per call, and the whole call is rejected if any entry is invalid. Returns one line per entry, and get_verdicts reads them back.`,
   inputSchema: {
     source: external_exports.enum(["agent", "human", "external"]).describe(`Who decided every verdict in this call: "agent" for your own judgment, "human" for a verdict a person explicitly told you, "external" for a verdict from the user's own eval harness, CI, or review queue on an assertion of kind external.`),
     experimentId: external_exports.uuid().optional().describe("For verdicts on a scenario run: the experiment whose run of each assertion's trace the verdicts are on. Omit it for verdicts on the trace the assertion is on."),
@@ -42934,36 +42913,10 @@ var saveTracePropertyValues = {
     })).min(1).max(MAX_PROPERTY_VALUES_PER_REQUEST)).describe(`Values to record (1-${MAX_PROPERTY_VALUES_PER_REQUEST})`)
   }
 };
-var saveGrader = {
-  name: "save_grader",
-  title: "Save Grader",
-  description: 'Edit an existing grader: rename it, rewrite its criteria, switch its judge model, archive it, or restore it. Graders are deprecated and new ones can no longer be created; when the user wants a new check, write assertions with save_assertions instead. Pass graderId (from list_graders) plus only the fields to change. Set status to "archived" to retire a grader; any later save that omits status (or sets "active") restores it. Pass an empty string for passCriteria/failCriteria to clear them. After a successful update, present the returned grader definition to the user, including its evaluation focus and any pass/fail criteria; do not respond with only a generic success confirmation. External graders (ones Bitfab never runs) take no model.',
-  inputSchema: {
-    graderId: external_exports.uuid().describe("Id of the grader to edit, from list_graders."),
-    name: external_exports.string().min(1).optional().describe("New name, unique per trace function (e.g. 'No fabricated order ids'). Pass only to rename."),
-    evaluationFocus: external_exports.string().min(1).optional().describe("What this grader evaluates: the property a trace of this function must satisfy, written as a concrete, checkable statement. Omit to keep the current value."),
-    passCriteria: external_exports.string().optional().describe("Optional: what a PASSING trace looks like. Omit to keep the stored value; pass an empty string to clear it."),
-    failCriteria: external_exports.string().optional().describe("Optional: what a FAILING trace looks like. Omit to keep the stored value; pass an empty string to clear it."),
-    status: external_exports.enum(["active", "archived"]).optional().describe('Set "archived" to retire the grader (hidden from list_graders by default). Omit, or set "active", to keep its current running status; on an archived grader it restores it, as live when it has a trained prompt and as active otherwise.'),
-    model: external_exports.enum(["gemini-2-5-flash", "sol", "terra", "opus-4-8", "gemini-3-1-pro"]).optional().describe("Optional: the judge model this grader runs on. One of: gemini-2-5-flash, sol, terra, opus-4-8, gemini-3-1-pro. Omit to keep the current value (defaults to gemini-2-5-flash).")
-  }
-};
-var listGraders = {
-  name: "list_graders",
-  title: "List Graders",
-  description: "List the graders for a traced function: LLM-as-judge graders Bitfab runs, and external graders (marked 'Runs: externally') whose verdicts the user posts with save_grader_verdicts. Each comes with id, name, status, evaluation focus, and pass/fail criteria. Call before save_grader to find the grader to edit. Results are newest-first and paginated. Archived graders are hidden unless includeArchived is true.",
-  inputSchema: {
-    traceFunctionKey: external_exports.string().min(1).describe("The trace function key to list graders for"),
-    includeArchived: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("Include archived graders (default false)"),
-    searchQuery: external_exports.string().min(1).optional().describe("Case-insensitive grader name search"),
-    limit: external_exports.preprocess(parseJsonString, external_exports.number().int().min(1).max(50)).optional().describe("Max graders to return (default 20, max 50)"),
-    cursor: external_exports.string().min(1).optional().describe("Opaque cursor from the previous page; reuse the same filters")
-  }
-};
 var saveDataset = {
   name: "save_dataset",
   title: "Save Dataset",
-  description: "Create or edit a dataset for a traced function. Datasets are named buckets of traces (e.g. 'Hallucination failures', 'Edge cases for grader X') that humans review and that experiments run against. To create, pass traceFunctionKey, a short human-readable name, and an optional description. Saving with the name of an existing dataset on the same trace function updates that dataset instead of creating a duplicate, so re-running a flow is safe; pass a new description to change it, or omit it to leave the current one. To rename a dataset or change its description in place, pass its datasetId with a new name and/or description; its id, traces, and graders are kept, and a name already used by another dataset on the same trace function is refused. Pass golden: true to mark the dataset as golden, a trusted reference set to run and grade changes against (golden datasets are listed first, for the whole organization, in the Bitfab app and in list_datasets), or golden: false to unmark it; omit golden to leave it as it is. This works on create, on a save by name, and with datasetId. Pass archived: true to archive the dataset, taking it out of list_datasets and the Bitfab app's live list without deleting its traces, graders, experiments, or golden mark, or archived: false to unarchive it; omit archived to leave it as it is. A save by name also finds an archived dataset and leaves it archived unless archived: false is passed. Pass scenarioIds to put scenarios in the dataset in the same call that makes it. Returns the dataset id; use it with add_traces_to_dataset to add traces. Call list_datasets first when you need to see what already exists.",
+  description: "Create or edit a dataset for a traced function. Datasets are named buckets of traces (e.g. 'Hallucination failures', 'Edge cases for refunds') that humans review and that experiments run against. To create, pass traceFunctionKey, a short human-readable name, and an optional description. Saving with the name of an existing dataset on the same trace function updates that dataset instead of creating a duplicate, so re-running a flow is safe; pass a new description to change it, or omit it to leave the current one. To rename a dataset or change its description in place, pass its datasetId with a new name and/or description; its id and traces are kept, and a name already used by another dataset on the same trace function is refused. Pass golden: true to mark the dataset as golden, a trusted reference set to run and grade changes against (golden datasets are listed first, for the whole organization, in the Bitfab app and in list_datasets), or golden: false to unmark it; omit golden to leave it as it is. This works on create, on a save by name, and with datasetId. Pass archived: true to archive the dataset, taking it out of list_datasets and the Bitfab app's live list without deleting its traces, experiments, or golden mark, or archived: false to unarchive it; omit archived to leave it as it is. A save by name also finds an archived dataset and leaves it archived unless archived: false is passed. Pass scenarioIds to put scenarios in the dataset in the same call that makes it. Returns the dataset id; use it with add_traces_to_dataset to add traces. Call list_datasets first when you need to see what already exists.",
   inputSchema: {
     datasetId: external_exports.uuid().optional().describe("Existing dataset id (from list_datasets) to rename or redescribe in place. Omit to create a dataset or save one by name."),
     traceFunctionKey: external_exports.string().min(1).optional().describe("The trace function key the dataset is scoped to (must match traces you'll add). Required without datasetId."),
@@ -42977,7 +42930,7 @@ var saveDataset = {
 var listDatasets = {
   name: "list_datasets",
   title: "List Datasets",
-  description: "List the datasets for a traced function, golden datasets first, with id, name, whether it is golden, description, current trace count, and assigned graders for each. Golden datasets are the ones the team marked as trusted reference sets, so prefer them when choosing a dataset to run or grade. Archived datasets are hidden unless includeArchived is true, and are marked [archived] when shown. Call this before changing trace or grader assignments to discover dataset ids and current membership, or before save_dataset to avoid duplicates.",
+  description: "List the datasets for a traced function, golden datasets first, with id, name, whether it is golden, description, and current trace count for each. Golden datasets are the ones the team marked as trusted reference sets, so prefer them when choosing a dataset to run. Archived datasets are hidden unless includeArchived is true, and are marked [archived] when shown. Call this before changing which traces are in a dataset, to find its id, or before save_dataset to avoid duplicates.",
   inputSchema: {
     traceFunctionKey: external_exports.string().min(1).describe("The trace function key to list datasets for"),
     includeArchived: external_exports.boolean().optional().describe("Include archived datasets (default false)")
@@ -42999,78 +42952,6 @@ var removeTracesFromDataset = {
   inputSchema: {
     datasetId: external_exports.uuid().describe("The dataset id"),
     traceIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(100)).describe("Trace ids to remove (1-100)")
-  }
-};
-var addGradersToDataset = {
-  name: "add_graders_to_dataset",
-  title: "Add Graders to Dataset",
-  description: "Assign one or more graders to a dataset. Idempotent: assigning a grader that is already attached is a no-op. Graders must belong to this organization and match the dataset's traceFunctionKey; invalid ids are skipped and reported.",
-  inputSchema: {
-    datasetId: external_exports.uuid().describe("The dataset id (from save_dataset or list_datasets)"),
-    graderIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(100)).describe("Grader ids to assign (1-100)")
-  }
-};
-var removeGradersFromDataset = {
-  name: "remove_graders_from_dataset",
-  title: "Remove Graders from Dataset",
-  description: "Remove one or more grader assignments from a dataset. Grader ids that are not currently assigned are ignored and reported. The graders themselves are not deleted.",
-  inputSchema: {
-    datasetId: external_exports.uuid().describe("The dataset id"),
-    graderIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(100)).describe("Grader ids to remove (1-100)")
-  }
-};
-var rerunGradersOnDataset = {
-  name: "rerun_graders_on_dataset",
-  title: "Re-run Graders on Dataset",
-  description: "Re-score every trace in a dataset with its attached graders, overwriting their previous verdicts. This is how you grade traces that were added before a grader existed, or re-score everything after editing a grader's criteria: attaching a grader does not itself grade anything. Omit graderIds to re-run every grader attached to the dataset, or pass a subset; ids that are not attached are rejected rather than silently skipped. Waits up to 90 seconds for the run to finish and reports how many traces were graded; if it is still running, call again with the same arguments to check progress (it reports the running job rather than starting a second one). Read the resulting verdicts with get_grader_verdicts.",
-  inputSchema: {
-    datasetId: external_exports.uuid().describe("The dataset id (from save_dataset or list_datasets)"),
-    graderIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(100)).optional().describe("Grader ids to re-run (1-100). Omit to re-run every grader attached to the dataset.")
-  }
-};
-var rerunGradersOnExperiment = {
-  name: "rerun_graders_on_experiment",
-  title: "Re-run Graders on Experiment",
-  description: "Re-score an experiment's completed scenario runs with its attached graders, overwriting their previous verdicts. Use this after attaching a grader to an already-completed experiment (which persists the assignment but does not grade the existing traces) or after editing a grader's criteria. Only the scenario runs belonging to this experiment are graded, never the originals they were compared against. Omit graderIds to re-run every grader attached to the experiment, or pass a subset; ids that are not attached are rejected. Waits up to 90 seconds and reports how many traces were graded; if it is still running, call again with the same arguments to check progress. Read the resulting verdicts with get_grader_verdicts.",
-  inputSchema: {
-    experimentId: external_exports.uuid().describe("The experiment ID, from list_experiments"),
-    graderIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(100)).optional().describe("Grader ids to re-run (1-100). Omit to re-run every grader attached to the experiment.")
-  }
-};
-var addGradersToExperiment = {
-  name: "add_graders_to_experiment",
-  title: "Add Graders to Experiment",
-  description: "Attach one or more graders directly to an experiment so they run against the traces of its scenario runs. Idempotent: attaching a grader already assigned is a no-op. Graders must be active (or live) and belong to this organization and the experiment's trace function; ids that are archived, not runnable, or mismatched are skipped and reported. The effective grader set at completion is the union of these direct attachments and the dataset's current runnable graders. Attaching to an already-completed experiment persists the assignment but does not immediately grade its existing traces; those traces are graded only the next time the experiment runs completion again (for example an SDK retry that re-runs complete) or a fresh scenario run finishes. Use list_experiments to find experiment ids and list_graders to find grader ids.",
-  inputSchema: {
-    experimentId: external_exports.uuid().describe("The experiment ID, from list_experiments"),
-    graderIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(100)).describe("Grader ids to attach (1-100)")
-  }
-};
-var removeGradersFromExperiment = {
-  name: "remove_graders_from_experiment",
-  title: "Remove Graders from Experiment",
-  description: "Detach one or more graders from an experiment. Grader ids that are not currently attached are ignored and reported. The graders themselves are not deleted. Effect depends on run state: for an in-progress experiment, a detached grader that is also assigned to the experiment's dataset is re-added from the dataset when the experiment completes (so it still runs); for an already-completed experiment the grader set is a finalized snapshot with no dataset re-union, so detaching permanently drops that grader from the run's results.",
-  inputSchema: {
-    experimentId: external_exports.uuid().describe("The experiment ID"),
-    graderIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(100)).describe("Grader ids to detach (1-100)")
-  }
-};
-var addGradersToExperimentGroup = {
-  name: "add_graders_to_experiment_group",
-  title: "Add Graders to Experiment Group",
-  description: "Assign one or more graders to every experiment currently in an experiment group. Grader assignments are stored on each experiment, not on the group, so experiments added later do not inherit them automatically. Completed experiments immediately queue any missing grader evaluations; pending experiments use the graders when they complete. Idempotent: assigning a grader already attached to an experiment is a no-op.",
-  inputSchema: {
-    experimentGroupId: external_exports.uuid().describe("The experiment group id"),
-    graderIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(100)).describe("Grader ids to assign (1-100)")
-  }
-};
-var removeGradersFromExperimentGroup = {
-  name: "remove_graders_from_experiment_group",
-  title: "Remove Graders from Experiment Group",
-  description: "Detach one or more graders from every experiment currently in an experiment group, undoing add_graders_to_experiment_group. Grader ids not assigned to any experiment in the group are ignored and reported. The graders themselves are not deleted, and archived graders can still be detached. Because assignments live on each experiment rather than on the group, this only affects experiments currently in the group. Effect depends on run state, matching remove_graders_from_experiment: an in-progress experiment re-adds a detached grader from its dataset when it completes if the dataset still assigns it, while an already-completed experiment has a finalized grader set, so detaching permanently drops that grader from its results.",
-  inputSchema: {
-    experimentGroupId: external_exports.uuid().describe("The experiment group id"),
-    graderIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(100)).describe("Grader ids to detach (1-100)")
   }
 };
 var listExperiments = {
@@ -43171,37 +43052,9 @@ var saveExperiment = {
 var getExperiment = {
   name: "get_experiment",
   title: "Get Experiment",
-  description: "Get a single experiment by experiment ID, with its name, notes, status, pass/fail totals, delta, experiment group, and grader results: the aggregate passing/failing checks and pass rate, plus a per-grader breakdown (each assigned grader's own passing/failing and pass rate on the run). Once every verdict is in it also carries the written summary: pass rate, cost, and latency before and after against the baseline (the experiment set as its baseline, else the original traces), the assertions and categories that flipped with example trace ids from the scenario runs, and the traces worth opening first. Use this when you already have an experiment ID and want just that run's results, instead of paging the whole function's history with list_experiments.",
+  description: "Get a single experiment by experiment ID, with its name, notes, status, pass/fail totals, delta, experiment group, and how many assertion verdicts passed, in all and by category. Once every verdict is in it also carries the written summary: pass rate, cost, and latency before and after against the baseline (the experiment set as its baseline, else the original traces), the assertions and categories that flipped with example trace ids from the scenario runs, and the traces worth opening first. Use this when you already have an experiment ID and want just that run's results, instead of paging the whole function's history with list_experiments.",
   inputSchema: {
     experimentId: external_exports.uuid().describe("The experiment ID, from list_experiments")
-  }
-};
-var getGraderVerdicts = {
-  name: "get_grader_verdicts",
-  title: "Get Grader Verdicts",
-  description: `Read the INDIVIDUAL verdicts each grader recorded, one row per grader per trace, with the grader's reason, its failure diagnostic, the confidence, and whether the verdict came from a person, a grader Bitfab ran, or an external grader whose verdict was posted from outside Bitfab with save_grader_verdicts. A person's verdict for a grader is given in the dashboard, only on a trace that grader has not judged, so it never replaces a grader's own verdict. This is the per-grader breakdown that get_trace_verdicts does not show: that tool returns one grader-agnostic verdict per trace, so use it for a dataset's overall pass/fail and use this one to see WHICH check failed and why. Pass traceIds to see every grader's verdict on those traces, graderId to see that grader's most recent verdicts across traces (newest first, use it to diagnose a grader that is misfiring), or both to narrow to one grader on specific traces. Call list_graders first if you need grader ids.`,
-  inputSchema: {
-    traceIds: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.uuid()).min(1).max(GET_GRADER_VERDICTS_MAX_IDS)).optional().describe(`Trace IDs to read grader verdicts for (1-${GET_GRADER_VERDICTS_MAX_IDS}). Omit to read by grader instead.`),
-    graderId: external_exports.uuid().optional().describe("Restrict to one grader (from list_graders). On its own, returns that grader's most recent verdicts across all traces."),
-    limit: external_exports.preprocess(parseJsonString, external_exports.number().int().min(1).max(MAX_GRADER_VERDICT_LIMIT)).optional().describe(`Max verdicts to return when reading by grader alone (default ${DEFAULT_GRADER_VERDICT_LIMIT}, max ${MAX_GRADER_VERDICT_LIMIT}). Ignored when traceIds is given.`)
-  }
-};
-var graderVerdictEntryShape = external_exports.object({
-  graderId: external_exports.uuid().describe("The external grader that produced this verdict (from list_graders)."),
-  traceId: external_exports.uuid().describe("The trace the verdict is about."),
-  verdict: external_exports.enum(["pass", "fail"]).optional().describe('"pass" or "fail". Required unless the deprecated label is sent.'),
-  label: external_exports.boolean().optional().meta({ deprecated: true }).describe('Deprecated: the old spelling of verdict. true is "pass", false is "fail". Refused when verdict is also sent.'),
-  reason: external_exports.string().min(1).optional().describe("Why the grader reached this verdict. Optional."),
-  failureDiagnostic: external_exports.string().min(1).optional().describe("For a FAIL: what went wrong in the trace, in a form someone fixing it can act on. Optional."),
-  confidence: confidenceShape.optional().describe("How confident the grader is: VeryLow / Low / Medium / High / VeryHigh. Optional.")
-});
-var saveGraderVerdicts = {
-  name: "save_grader_verdicts",
-  title: "Save Grader Verdicts",
-  description: `Record verdicts for EXTERNAL graders: existing graders Bitfab never runs because the user evaluates traces somewhere else (their own eval harness, CI, a review queue). Each entry is one grader's pass/fail on one trace, written as that grader's own verdict, so it shows up everywhere Bitfab-run grader verdicts do: get_grader_verdicts, dataset and experiment pass rates, and the trace's grader panel. Saving again for the same grader and trace replaces the earlier verdict. Rejects every grader that is not external: Bitfab runs its own graders, and a person's verdict on a trace belongs in save_verdicts with source "human". Up to ${SAVE_GRADER_VERDICTS_MAX_ENTRIES} entries per call; the whole call is rejected if any entry is invalid. The old \`labels\` array, with \`label\` (true or false) on each entry, is still accepted.`,
-  inputSchema: {
-    verdicts: external_exports.preprocess(parseJsonString, external_exports.array(graderVerdictEntryShape).min(1).max(SAVE_GRADER_VERDICTS_MAX_ENTRIES)).optional().describe(`One entry per grader per trace (1-${SAVE_GRADER_VERDICTS_MAX_ENTRIES}). Required unless the deprecated labels is sent.`),
-    labels: external_exports.preprocess(parseJsonString, external_exports.array(graderVerdictEntryShape).min(1).max(SAVE_GRADER_VERDICTS_MAX_ENTRIES)).optional().meta({ deprecated: true }).describe("Deprecated: the old name for verdicts. Refused when verdicts is also sent.")
   }
 };
 var getSimPlan = {
@@ -43280,7 +43133,7 @@ var getScenario = {
 };
 var MAX_SEED_SCENARIOS = 50;
 var seededScenarios = external_exports.preprocess(parseJsonString, external_exports.array(external_exports.object({
-  description: external_exports.string().trim().min(1).describe("Only the situation the run starts in, in a sentence or two: who sends what, what it answers, and what is already settled or still open. Never what the agent did or should do, and never the names of graders or checks. What should happen goes in an invariant (save_invariant) or an assertion (save_assertions)."),
+  description: external_exports.string().trim().min(1).describe("Only the situation the run starts in, in a sentence or two: who sends what, what it answers, and what is already settled or still open. Never what the agent did or should do, and never the names of checks. What should happen goes in an invariant (save_invariant) or an assertion (save_assertions)."),
   name: external_exports.string().trim().min(1).optional().describe("The fewest words that tell this scenario apart from the function's other scenarios: one plain phrase with no colon, never opening with a label or a single word set apart from the rest. Left out, it is the description's first line."),
   input: external_exports.unknown().optional().describe("The arguments the function is called with, as save_scenario takes them. Leave it out to set it later."),
   inputMeta: external_exports.unknown().optional().describe("Only with input, as save_scenario takes it."),
@@ -43310,7 +43163,7 @@ var saveScenario = {
     sdkLanguage: external_exports.enum(["typescript", "python", "ruby", "go"]).optional().describe("Only with input: which Bitfab SDK runs the scenario, since input is in that SDK's shape. Leave it out to use the SDK of the trace function's latest trace or registered parameters."),
     sandboxes: external_exports.preprocess(parseJsonString, external_exports.record(external_exports.string(), external_exports.unknown())).optional().describe("Starting states of the scenario's sandboxes, keyed by sandbox name, each in the shape that sandbox reads. Merged by name: a sandbox left out keeps its saved state."),
     name: external_exports.string().min(1).optional().describe("The fewest words that tell this situation apart from the other scenarios of the same function. Name what is different about this one, not what every run of the function shares, and keep it general enough to fit any run in the same situation, for example 'Caller runs late while the office is closed'. Say who is involved by role (caller, client, executive), never by name, and leave out the agent's name, company names, dates, times, and ids. Those belong in the description. Write one plain phrase with no colon anywhere, and never open with a label or a single word set apart from the rest (not 'Rescheduling: client asks to move a call' or 'Rescheduling, client asks to move a call')."),
-    description: external_exports.string().min(1).optional().describe("Only the situation the run starts in, in a sentence or two: who sends what, what it answers, and what is already settled or still open. Never what the agent did or should do, and never the names of graders or checks. What should happen goes in an invariant (save_invariant) or an assertion (save_assertions)."),
+    description: external_exports.string().min(1).optional().describe("Only the situation the run starts in, in a sentence or two: who sends what, what it answers, and what is already settled or still open. Never what the agent did or should do, and never the names of checks. What should happen goes in an invariant (save_invariant) or an assertion (save_assertions)."),
     trigger: external_exports.preprocess(parseJsonString, external_exports.record(external_exports.string(), external_exports.unknown())).optional().describe("The whole trigger object, in the shape get_scenario returns: what started the run."),
     data: external_exports.preprocess(parseJsonString, external_exports.record(external_exports.string(), external_exports.unknown())).optional().describe("The whole data object, in the shape get_scenario returns: topic, history (earlier facts in time order, each with its source span), and missing (what the run did not have). Replaces the saved data, except that the saved records are kept when it has no records field. Leave it out when sending appendData."),
     appendData: external_exports.preprocess(parseJsonString, external_exports.object({
@@ -43389,8 +43242,6 @@ var listInvariants = {
   }
 };
 var ALL_TOOL_CONTRACTS = [
-  getGraderVerdicts,
-  saveGraderVerdicts,
   saveVerdicts,
   getExperiment,
   getExperimentGroup,
@@ -43405,7 +43256,7 @@ var ALL_TOOL_CONTRACTS = [
   saveTraceFunction,
   searchTraces,
   getTraces,
-  getTraceVerdicts,
+  getVerdicts,
   generateVerdictEvidence,
   getSpanField,
   getSpan,
@@ -43421,20 +43272,10 @@ var ALL_TOOL_CONTRACTS = [
   listProperties,
   saveTracePropertyValues,
   listOrganizationMembers,
-  saveGrader,
-  listGraders,
   saveDataset,
   listDatasets,
   addTracesToDataset,
   removeTracesFromDataset,
-  addGradersToDataset,
-  removeGradersFromDataset,
-  rerunGradersOnDataset,
-  rerunGradersOnExperiment,
-  addGradersToExperiment,
-  removeGradersFromExperiment,
-  addGradersToExperimentGroup,
-  removeGradersFromExperimentGroup,
   listExperiments,
   listExperimentTraces,
   getReplayStatus,
