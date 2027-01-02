@@ -30973,10 +30973,10 @@ var semver2 = __toESM(require_semver2(), 1);
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/bakedSdkVersions.js
 var BAKED_SDK_VERSIONS = {
-  typescript: "0.90.3",
-  python: "0.91.2",
-  ruby: "0.90.0",
-  go: "0.90.0"
+  typescript: "0.90.4",
+  python: "0.91.3",
+  ruby: "0.90.1",
+  go: "0.90.1"
 };
 
 // _target/node_modules/.pnpm/bitfab-plugin-lib@file++++home+runner+work+ai-assistant+ai-assistant+bitfab-plugin-lib/node_modules/bitfab-plugin-lib/dist/installedSdk.js
@@ -42852,7 +42852,7 @@ var getAssertions = {
 var listAssertions = {
   name: "list_assertions",
   title: "List Assertions",
-  description: `Find assertions across scenarios by status, without knowing which scenarios carry them: for example every draft assertion on one traced function, which is the review queue, or with \`dirty: true\` every assertion whose scenario or invariant changed after it was written, which is the list to look at again. Each result names the scenario it belongs to and the trace it was written against, and carries the same fields get_assertions returns, including its \`[ID: ...]\`, criteria, category, assignee, and status. Newest first, one page at a time; pass the cursor a page returns to read the next. The cursor holds its place, so confirming or rejecting the assertions on a page with save_assertions \`status\` before reading the next page never skips any. The first page also reports how many assertions have each status under the same filters. Only an assertion a person has confirmed is checked on a scenario run, so never score a scenario run against a draft or rejected one listed here. Pass \`scenarioId\` to list one scenario's assertions page by page. To read the assertions of scenarios you already have in one call, use get_assertions.`,
+  description: `Find assertions across scenarios by status, without knowing which scenarios carry them: for example every draft assertion on one traced function, which is the review queue, or with \`dirty: true\` every assertion whose scenario or invariant changed after it was written, which is the list to look at again. Each result names the scenario it belongs to and the trace it was written against, and carries the same fields get_assertions returns, including its \`[ID: ...]\`, criteria, category, assignee, and status. To see which assertions give the same verdict on repeated attempts and which do not, pass \`statuses\` \`["confirmed"]\` with \`sort\` \`least_jitter\` or \`most_jitter\`: each result says in how many of the latest 10 experiments that ran its scenario with several attempts it gave both a pass and a fail. Newest first unless \`sort\` says otherwise, one page at a time; pass the cursor a page returns to read the next. When listing newest first, the cursor holds its place, so confirming or rejecting the assertions on a page with save_assertions \`status\` before reading the next page never skips any. The first page also reports how many assertions have each status under the same filters. Only an assertion a person has confirmed is checked on a scenario run, so never score a scenario run against a draft or rejected one listed here. Pass \`scenarioId\` to list one scenario's assertions page by page. To read the assertions of scenarios you already have in one call, use get_assertions.`,
   inputSchema: {
     statuses: external_exports.preprocess(parseJsonString, external_exports.array(external_exports.enum(["draft", "confirmed", "rejected"])).min(1).max(3)).describe('Statuses to list: "draft" (not reviewed yet, including generated assertions), "confirmed" (checked on every scenario run), "rejected" (turned down, never checked). Pass ["draft"] for the review queue.'),
     traceFunctionKey: external_exports.string().min(1).optional().describe("Only assertions on traces of this traced function, from list_trace_functions. Omit to list across the whole organization."),
@@ -42860,8 +42860,9 @@ var listAssertions = {
     invariantId: external_exports.uuid().optional().describe("Only assertions grouped under this invariant, from list_invariants or the Invariant line get_assertions prints. An archived invariant's id works too, so the assertions it left behind can still be read. Omit for every assertion, grouped or not."),
     scenarioId: external_exports.uuid().optional().describe("Only assertions on this scenario, from list_scenarios or get_scenario. Omit for every scenario."),
     dirty: external_exports.preprocess(parseJsonString, external_exports.boolean()).optional().describe("true lists only assertions whose scenario or invariant changed after they were written, which Bitfab marks and does not rewrite. false lists only the ones with no such change. Omit for both."),
+    sort: external_exports.enum(["newest", "least_jitter", "most_jitter"]).optional().describe("Order of the list. least_jitter puts the assertions whose attempts agreed most first, most_jitter the ones that gave both a pass and a fail in the largest share of experiments. Assertions with no experiment of several attempts come last in both. Omit for newest, the most recently created first."),
     limit: external_exports.preprocess(parseJsonString, external_exports.number().int().min(1).max(100)).optional().describe("Max assertions to return (default 25, max 100)"),
-    cursor: external_exports.string().min(1).optional().describe("Opaque cursor from the previous page; reuse the same filters")
+    cursor: external_exports.string().min(1).optional().describe("Opaque cursor from the previous page; reuse the same filters and sort")
   }
 };
 var archiveTraceAssertions = retired({
